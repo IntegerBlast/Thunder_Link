@@ -64,18 +64,13 @@ L'écran, la page web, le logiciel PC et les guides PDF lisent ce numéro.
 
 ## Guides PDF
 
-Générés par des scripts Python (`pip install reportlab pillow`, polices Arial de Windows). Les broches et
-l'état de l'arrêt d'urgence sont lus dans `src/Config.h`.
+Les guides de `docs/` sont fournis en PDF ; leurs scripts de génération ne sont pas publiés.
+Images de l'interface, dessinées par la simulation :
 
 ```
 cd docs
-python make_wiring.py           # Plans_de_cablage.pdf
-python ../tools/image_cablage.py  # images/cablage.png du README (pip install pymupdf)
-python make_estop_guide.py      # Guide_arret_urgence.pdf
-python make_sd_guide.py         # Guide_module_SD.pdf
 set UI_DUMP=ui.txt && python ../test/run_tests.py ui
 python ../test/apercu.py ui.txt apercu.png pages
-python make_guide.py pages      # Guide_interface.pdf
 ```
 
 ## Banc de l'écran

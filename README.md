@@ -93,7 +93,8 @@ en haut de l'écran) ; il est activé dans les sources publiées.*
 
 ## État du projet
 
-Version **1.8**. Ce qui a été essayé sur une vraie carte, **bobines débranchées** :
+Version **1.8**. Thunder Link a été **essayé sur une bobine Tesla en marche** (vidéo bientôt sur YouTube).
+Essayé aussi sur une vraie carte, bobines débranchées :
 interface, profils et leur enregistrement, MIDI depuis le PC, lecteur de la mémoire interne, tableau
 MIDI PRO et enveloppes PERSO, page web depuis un téléphone, mise à jour et installation par `ThunderLink.exe`.
 
@@ -105,7 +106,6 @@ Pas encore fait ou pas encore essayé :
 | Arrêt d'urgence physique (GPIO34) | Activé dans ces sources, **pas encore essayé** sur une carte |
 | Page web en mode PC fixe / box | Pas encore essayée |
 | Mesures à l'oscilloscope (MIDI, lecteur) | Pas encore faites |
-| Fonctionnement près d'une bobine en marche | Pas encore essayé |
 | Fichier d'écran Nextion propre au projet | Pas encore fait : on utilise celui de Syntherrupter |
 
 ## Matériel

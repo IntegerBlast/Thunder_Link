@@ -1,7 +1,6 @@
 """Image du README : la vue d'ensemble du cablage, decoupee dans docs/Plans_de_cablage.pdf.
 
     pip install pymupdf
-    python docs/make_wiring.py        (si les broches ont change)
     python tools/image_cablage.py     -> docs/images/cablage.png
 """
 import os

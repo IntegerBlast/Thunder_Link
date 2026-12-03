@@ -61,7 +61,6 @@ pendant un flash.
 - **Le STOP de la page web est un confort, pas une sécurité** : près d'une bobine, le Wi-Fi peut décrocher.
 - **Il ne connaît pas votre bobine.** Les limites des profils sont à choisir d'après votre pont, vos IGBT et
   votre primaire ; le profil « Prudent » de départ n'est pas une garantie.
-- La liaison rapide avec l'écran (921600 bauds) n'a pas encore été essayée près d'une bobine en marche.
 
 ## L'arrêt d'urgence physique
 
