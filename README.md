@@ -5,7 +5,7 @@ Jusqu'à 6 bobines commandées par fibre optique : mode Transient, MIDI en direc
 lecteur de fichiers MIDI en mémoire, page web de contrôle, et un logiciel PC qui sert de pont MIDI et
 met à jour le boîtier.
 
-<p align="center"><img src="docs/photos/3574.jpg" alt="Le boîtier Thunder Link : valise orange, écran tactile 5 pouces sur l'accueil" width="420"></p>
+<p align="center"><img src="docs/photos/3579.jpg" alt="Le boîtier Thunder Link ouvert : valise orange, écran tactile 5 pouces sur le tableau MIDI PRO" width="420"></p>
 
 ## Mise en route rapide (Windows, sans rien compiler)
 
@@ -45,12 +45,12 @@ Pachelbel, Grieg, Joplin…, liste dans [`tools/midi_public.txt`](tools/midi_pub
 ## Le prototype
 
 <p align="center">
-  <img src="docs/photos/3579.jpg" alt="Le boîtier ouvert, tableau MIDI PRO à l'écran" width="32%">
+  <img src="docs/photos/3574.jpg" alt="Le boîtier ouvert, accueil à l'écran" width="32%">
   <img src="docs/photos/3575.jpg" alt="Tableau MIDI PRO : faders ontime et enveloppe, interrupteurs LIVE / PRESET et TOUTES / INDIVIDUEL" width="58%">
 </p>
 
-*Le prototype en essai, bobines débranchées : version 1.8.164, 4 bobines en service, tableau MIDI PRO pendant la
-lecture d'un morceau. Sur ces photos l'arrêt d'urgence physique n'était pas encore câblé (« E-STOP DÉSACTIVÉ »
+*Le prototype en essai, bobines débranchées : version 1.8.164, 4 bobines en service ; accueil, puis tableau MIDI PRO
+pendant la lecture d'un morceau. Sur ces photos l'arrêt d'urgence physique n'était pas encore câblé (« E-STOP DÉSACTIVÉ »
 en haut de l'écran) ; il est activé dans les sources publiées.*
 
 ![Accueil, Transient, tableau MIDI PRO et bobines](docs/images/apercu.png)
