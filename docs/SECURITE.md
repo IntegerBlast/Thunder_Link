@@ -59,6 +59,8 @@ pendant un flash.
 - **Il ne coupe pas l'énergie.** Le bouton coup de poing doit avoir un **second contact** qui coupe le +5 V des
   émetteurs optiques ; prévoir aussi la coupure de l'alimentation de la bobine.
 - **Le STOP de la page web est un confort, pas une sécurité** : près d'une bobine, le Wi-Fi peut décrocher.
+- **Blinder le boîtier.** Il a fonctionné sans aucun problème à 1,30 m des éclairs d'une bobine en marche, avec un
+  bon blindage ; sans blindage, ce n'est pas garanti.
 - **Il ne connaît pas votre bobine.** Les limites des profils sont à choisir d'après votre pont, vos IGBT et
   votre primaire ; le profil « Prudent » de départ n'est pas une garantie.
 

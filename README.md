@@ -93,7 +93,8 @@ en haut de l'écran) ; il est activé dans les sources publiées.*
 
 ## État du projet
 
-Version **1.8**. Thunder Link a été **essayé sur une bobine Tesla en marche** (vidéo bientôt sur YouTube).
+Version **1.8**. Thunder Link a été **essayé sur une bobine Tesla en marche**, à 1,30 m des éclairs, sans aucun problème, avec
+un bon blindage du boîtier (vidéo bientôt sur YouTube).
 Essayé aussi sur une vraie carte, bobines débranchées :
 interface, profils et leur enregistrement, MIDI depuis le PC, lecteur de la mémoire interne, tableau
 MIDI PRO et enveloppes PERSO, page web depuis un téléphone, mise à jour et installation par `ThunderLink.exe`.
