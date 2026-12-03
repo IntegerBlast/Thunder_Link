@@ -1,6 +1,0 @@
-# Exclude firmwares
-/Syntherrupter_Firmwares*
-
-# Exclude zip files in root directory
-/*.zip
-.DS_Store
