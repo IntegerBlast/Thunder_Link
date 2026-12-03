@@ -1,0 +1,173 @@
+# Thunder Link
+
+**Interrupteur pour bobines Tesla sur ESP32, avec écran tactile Nextion 5 pouces.**
+Jusqu'à 6 bobines commandées par fibre optique : mode Transient, MIDI en direct (USB et prise DIN),
+lecteur de fichiers MIDI en mémoire, page web de contrôle, et un logiciel PC qui sert de pont MIDI et
+met à jour le boîtier.
+
+<p align="center"><img src="docs/photos/3574.jpg" alt="Le boîtier Thunder Link : valise orange, écran tactile 5 pouces sur l'accueil" width="420"></p>
+
+## Mise en route rapide (Windows, sans rien compiler)
+
+1. **Télécharger `ThunderLink.exe`** dans les [Releases](https://github.com/OWNER/thunderlink/releases/latest).
+   Si la carte n'apparaît pas comme port COM : [pilote USB CP210x](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers).
+2. **Flasher l'ESP32** : le brancher en USB, lancer `ThunderLink.exe`, choisir son port, cliquer
+   **METTRE À JOUR LE BOÎTIER** puis accepter l'**installation complète** (environ 3 minutes).
+3. **Préparer l'écran** (une seule fois) : copier `Syntherrupter_Nextion_NX8048P050_011.tft`, pris dans
+   [ce zip de Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter/releases/download/v4.3.0-beta.4/Syntherrupter_Firmwares_v4.3.0-beta.4.zip),
+   seul sur une microSD FAT32, l'insérer dans l'écran Nextion et le mettre sous tension.
+4. **Câbler**, hors tension et sans bobine ([plans détaillés](docs/Plans_de_cablage.pdf)) :
+
+   | ESP32 | Relier à |
+   |---|---|
+   | 5V/VIN et GND | Alimentation 5 V 2 A, et +5V / GND de l'écran |
+   | GPIO17 et GPIO16 | RX et TX de l'écran (fils croisés) |
+   | GPIO34 | Arrêt d'urgence : 3V3 → bouton coup de poing (contact NF) → 1 kΩ → GPIO34, avec 10 kΩ et 100 nF vers GND. **Obligatoire** : sans lui, l'écran reste sur « E-STOP OUVERT » |
+   | GPIO18, 19, 21, 22, 23, 27 | Sorties 1 à 6 : transistor NPN (1 kΩ en base, 10 kΩ base–masse) → émetteur fibre optique |
+
+5. **Mettre sous tension** : le bandeau affiche « PRÊT ». Pour jouer depuis le PC, installer
+   [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) (pilote MIDI virtuel, gratuit),
+   cliquer CONNECTER dans `ThunderLink.exe`, puis choisir la sortie MIDI « Thunder Link » dans votre logiciel de musique.
+
+Ensuite : [premiers pas à l'écran](docs/UTILISATION.md) et, **avant toute bobine**, les essais de
+l'[arrêt d'urgence](docs/Guide_arret_urgence.pdf). La mémoire MIDI installée contient 12 morceaux du domaine public (Bach, Beethoven,
+Pachelbel, Grieg, Joplin…, liste dans [`tools/midi_public.txt`](tools/midi_public.txt)) ; pour y mettre vos morceaux, voir [Installation § 7](docs/INSTALLATION.md#7-mémoire-midi-facultatif).
+
+> *English summary — Thunder Link is an ESP32 interrupter for up to six Tesla coils, driven through
+> fiber optics, with a Nextion 5" touch screen. It offers burst/transient mode, live MIDI (USB and DIN),
+> an onboard MIDI file player, a Wi-Fi control page and a Windows MIDI bridge / firmware updater.
+> It started from [Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter) and is a full rewrite.
+> The interface and documentation are in French. License: MPL-2.0.
+> Quick start (Windows): download `ThunderLink.exe` from Releases, plug in a bare ESP32, click
+> METTRE À JOUR LE BOÎTIER and accept the full install, load the Syntherrupter NX8048P050_011 TFT on the
+> screen, then wire as in the table above (the emergency stop on GPIO34 is required).*
+
+## Le prototype
+
+<p align="center">
+  <img src="docs/photos/3579.jpg" alt="Le boîtier ouvert, tableau MIDI PRO à l'écran" width="32%">
+  <img src="docs/photos/3575.jpg" alt="Tableau MIDI PRO : faders ontime et enveloppe, interrupteurs LIVE / PRESET et TOUTES / INDIVIDUEL" width="58%">
+</p>
+
+*Le prototype en essai, bobines débranchées : version 1.8.164, 4 bobines en service, tableau MIDI PRO pendant la
+lecture d'un morceau. Sur ces photos l'arrêt d'urgence physique n'était pas encore câblé (« E-STOP DÉSACTIVÉ »
+en haut de l'écran) ; il est activé dans les sources publiées.*
+
+![Accueil, Transient, tableau MIDI PRO et bobines](docs/images/apercu.png)
+
+*Images produites par la simulation de l'interface (`test/apercu.py`) : les polices réelles de l'écran diffèrent un peu.*
+
+---
+
+> [!WARNING]
+> **Une bobine Tesla peut tuer.** Ce projet commande des appareils à haute tension et à fort courant.
+> Il est fourni sans aucune garantie (voir la licence). Le logiciel limite l'ontime et le duty, mais il ne
+> remplace pas un **arrêt d'urgence physique qui coupe l'énergie**. Faites tous les essais
+> **bobines débranchées**, à l'oscilloscope ou avec des LED, avant de brancher une bobine.
+> Lisez [`docs/SECURITE.md`](docs/SECURITE.md).
+
+## Ce que fait le boîtier
+
+- **6 sorties** fibre optique (4 ou 6 bobines en service, au choix), chaque bobine reliée à la sortie
+  de son choix.
+- **Un profil de limites par bobine** : ontime min et max, offtime min, duty max, nombre de voix, canaux MIDI.
+- **Armement bobine par bobine** (appui long) ; à l'allumage tout est désarmé et l'ontime vaut 0.
+- **Transient** : ontime, fréquence (1 à 1000 Hz), cycles par salve, pause entre salves.
+- **MIDI en direct** par USB (avec le logiciel PC) ou par prise **DIN** : matrice canaux → bobines,
+  enveloppes par instrument, enveloppes personnelles PERSO 1 à 6, tableau **SIMPLE** ou **PRO**
+  (faders, réglages LIVE / PRESET, TOUTES / INDIVIDUEL), ontime par bobine.
+- **Lecteur de fichiers MIDI** en mémoire interne (environ 2,4 Mo) : liste A–Z, playlist, boucle, aléatoire,
+  réglages par morceau (canaux, pistes), barre de progression tactile.
+- **Page web** par Wi-Fi : réseau `THUNDER-LINK` pour un téléphone (portail captif), ou rejoindre la box
+  de la maison pour un PC fixe. On y règle et on y surveille ; **on ne peut pas y armer**.
+- **Logiciel PC `ThunderLink.exe`** (Windows) : crée la sortie MIDI « Thunder Link » pour votre logiciel
+  de musique et l'envoie à la carte par USB ; bouton **METTRE À JOUR LE BOÎTIER** (sauvegarde des
+  réglages, écriture, relecture) et installation complète d'une carte neuve.
+- **Aide à l'écran** : schémas de câblage dessinés à partir des broches du programme, et manuel.
+
+## État du projet
+
+Version **1.8**. Ce qui a été essayé sur une vraie carte, **bobines débranchées** :
+interface, profils et leur enregistrement, MIDI depuis le PC, lecteur de la mémoire interne, tableau
+MIDI PRO et enveloppes PERSO, page web depuis un téléphone, mise à jour et installation par `ThunderLink.exe`.
+
+Pas encore fait ou pas encore essayé :
+
+| Sujet | État |
+|---|---|
+| Lecteur sur **carte microSD** | **Pas encore fait** (câblage prévu et documenté) |
+| Arrêt d'urgence physique (GPIO34) | Activé dans ces sources, **pas encore essayé** sur une carte |
+| Page web en mode PC fixe / box | Pas encore essayée |
+| Mesures à l'oscilloscope (MIDI, lecteur) | Pas encore faites |
+| Fonctionnement près d'une bobine en marche | Pas encore essayé |
+| Fichier d'écran Nextion propre au projet | Pas encore fait : on utilise celui de Syntherrupter |
+
+## Matériel
+
+| Élément | Modèle utilisé |
+|---|---|
+| Carte | ESP32 DevKit (ESP32-WROOM, ESP32-D0WD-V3, **4 Mo** de flash, USB CP2102) |
+| Écran | Nextion **NX8048P050_011R** (5 pouces, 800 × 480, tactile) |
+| Sorties | 6 émetteurs fibre optique (HFBR-1414 ou IF-E96) par transistor NPN |
+| MIDI DIN | Optocoupleur 6N138 |
+| Arrêt d'urgence | Bouton coup de poing à **deux contacts NF** |
+| Alimentation | 5 V 2 A |
+
+Broches : sorties **18, 19, 21, 22, 23, 27** · écran **16** (RX) / **17** (TX) · MIDI DIN **32** ·
+arrêt d'urgence **34** · microSD (prévue) 14, 13, 35, 4. Tout est dans [`src/Config.h`](src/Config.h)
+et dans les plans de câblage.
+
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [Installation](docs/INSTALLATION.md) | Matériel, câblage, écran Nextion, compilation, flash, mémoire MIDI |
+| [Utilisation](docs/UTILISATION.md) | Premiers pas, pages de l'écran, modes, page web, arrêts |
+| [Logiciel PC](docs/LOGICIEL_PC.md) | Pont MIDI et mise à jour du boîtier (`pont/`) |
+| [Sécurité](docs/SECURITE.md) | Protections du programme et ce qu'elles ne font pas |
+| [Développement](docs/DEVELOPPEMENT.md) | Architecture, simulation sur PC, numéro de version, guides PDF |
+| [Plans de câblage (PDF)](docs/Plans_de_cablage.pdf) | Six plans : ensemble, sorties, écran, MIDI, arrêt d'urgence, microSD |
+| [Guide de l'arrêt d'urgence (PDF)](docs/Guide_arret_urgence.pdf) | Câblage, contrôle au multimètre, essais |
+| [Guide de l'interface (PDF)](docs/Guide_interface.pdf) | Chaque page de l'écran, annotée |
+| [Guide du module microSD (PDF)](docs/Guide_module_SD.pdf) | Câblage prévu pour le futur lecteur microSD |
+
+## Compiler soi-même
+
+1. Câbler selon [`docs/Plans_de_cablage.pdf`](docs/Plans_de_cablage.pdf), **sans bobine**.
+2. Charger le fichier d'écran de Syntherrupter v4.3.0-beta.4 sur le Nextion (carte microSD de l'écran).
+3. Compiler et flasher avec arduino-cli (**core esp32 3.3.0** ; la 4.0.0 ne compile pas) :
+   ```
+   python tools/version.py
+   arduino-cli compile --fqbn esp32:esp32:esp32 --upload -p COM3 .
+   ```
+4. Facultatif : fabriquer la mémoire MIDI avec vos fichiers (`tools/midi_memoire.py`) et l'écrire à `0x1A0000`.
+5. Câbler et essayer l'arrêt d'urgence ([guide](docs/Guide_arret_urgence.pdf)) avant toute bobine.
+
+Le détail, les variantes et les pièges sont dans [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
+
+## Organisation du dépôt
+
+```
+thunderlink.ino     croquis Arduino (coeur 1 : signal ; coeur 0 : écran, web, surveillance)
+partitions.csv      table de partitions (programme, réglages, mémoire MIDI)
+src/                programme du boîtier
+  engine/             moteur d'impulsions, synthèse MIDI, limiteur
+  safety/             armement, arrêts, surveillances
+  ui/                 interface dessinée sur l'écran Nextion, aide à l'écran
+  player/             lecteur de fichiers MIDI
+  net/                Wi-Fi et page web
+  config/             profils et réglages en flash
+  hal/                sorties RMT, entrée MIDI DIN
+pont/               logiciel PC (Python) : pont MIDI, mise à jour du boîtier
+test/               simulation sur PC (g++, clang++ ou zig)
+tools/              numéro de version, fabrication de la mémoire MIDI
+docs/               documentation et générateurs des guides PDF
+proto/              banc de mesure de l'écran
+```
+
+## Licence
+
+[Mozilla Public License 2.0](LICENSE). Crédits et composants tiers : [`NOTICE.md`](NOTICE.md).
+
+Thunder Link par **@CreatyBin**, à partir de [Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter)
+de Max Zuidberg.
