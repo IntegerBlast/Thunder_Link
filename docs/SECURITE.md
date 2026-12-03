@@ -1,0 +1,81 @@
+# Sécurité
+
+> **Une bobine Tesla peut tuer**, par la haute tension de sortie comme par le circuit primaire alimenté par
+> le secteur. Ce logiciel est fourni **sans aucune garantie** (licence MPL-2.0, sections 6 et 7). Les protections
+> ci-dessous limitent ce que l'interrupteur demande à la bobine ; elles ne rendent pas une bobine sûre.
+
+## Ce que le programme garantit
+
+**Armement**
+
+- À l'allumage, toutes les bobines sont **désarmées** et l'ontime vaut **0**.
+- On arme une bobine **uniquement sur l'écran**, par un appui long (0,8 s). La page web ne peut ni armer,
+  ni acquitter, ni lancer.
+- Une bobine désarmée ne reçoit **aucune** impulsion, quelle que soit la source (Transient, MIDI, lecteur).
+- Changer le profil, la sortie physique ou le nombre de bobines en service exige des bobines désarmées.
+
+**Plafonds** (`src/Config.h`, modifiables seulement à la compilation)
+
+| Plafond | Valeur |
+|---|---|
+| Ontime maximal | 1000 µs |
+| Offtime minimal | 10 µs |
+| Duty maximal | 20 % |
+| Ontime minimal (plus court : supprimé) | 2 µs |
+
+Chaque bobine a en plus les limites de son **profil** (ontime min et max, offtime min, duty max, voix), toujours
+ramenées sous ces plafonds. Le duty est contrôlé sur une **fenêtre glissante** : sur n'importe quelle durée de
+100 ms, l'ontime total ne dépasse pas le duty maximal. Au-delà, l'ontime est réduit (duty affiché en jaune).
+
+La sortie elle-même (`src/engine/Output.cpp`) refait les contrôles en dernier : tout ontime au-dessus du
+plafond est ramené au plafond, et l'offtime minimal est toujours respecté.
+
+**Arrêts**
+
+Chaque cause coupe les sorties, désarme **toutes** les bobines et reste mémorisée (`src/safety/Safety.h`) :
+
+| Cause | Déclenchement |
+|---|---|
+| E-STOP OUVERT | Contact de l'arrêt d'urgence ouvert ou fil coupé (filtré sur 3 ms) |
+| ÉCRAN PERDU | L'écran ne répond plus depuis 0,75 s |
+| ARRÊT ÉCRAN | Tuile ARRÊT D'URGENCE |
+| ARRÊT WEB | STOP de la page web |
+| MOTEUR BLOQUÉ | Le moteur d'impulsions ne s'est pas signalé depuis 100 ms |
+
+Ensuite rien ne repart seul : la cause doit avoir disparu, puis il faut **acquitter sur l'écran**, **réarmer**
+chaque bobine et **relancer**.
+
+Les notes MIDI sont aussi coupées si un flux qui émettait de l'Active Sensing se tait (câble débranché).
+
+**Matériel de sortie**
+
+Les impulsions sont produites par le périphérique RMT de l'ESP32, qui termine **toujours** une impulsion au
+niveau de repos, même si le programme plante ou pendant une écriture en flash (`src/hal/RMTOut.h`). La
+résistance de 10 kΩ entre base et masse de chaque transistor garde les émetteurs éteints au démarrage et
+pendant un flash.
+
+## Ce que le programme ne fait pas
+
+- **Il ne coupe pas l'énergie.** Le bouton coup de poing doit avoir un **second contact** qui coupe le +5 V des
+  émetteurs optiques ; prévoir aussi la coupure de l'alimentation de la bobine.
+- **Le STOP de la page web est un confort, pas une sécurité** : près d'une bobine, le Wi-Fi peut décrocher.
+- **Il ne connaît pas votre bobine.** Les limites des profils sont à choisir d'après votre pont, vos IGBT et
+  votre primaire ; le profil « Prudent » de départ n'est pas une garantie.
+- La liaison rapide avec l'écran (921600 bauds) n'a pas encore été essayée près d'une bobine en marche.
+
+## L'arrêt d'urgence physique
+
+- Contact NF entre 3,3 V et GPIO34 (1 kΩ en série, 10 kΩ et 100 nF vers la masse) : fermé = marche,
+  ouvert ou fil coupé = arrêt.
+- **Activé dans ces sources** (`#define ESTOP_FITTED 1`). `ESTOP_FITTED 0` l'ignore, pour des essais sur table
+  sans aucune bobine ; l'écran affiche alors « E-STOP DÉSACTIVÉ » en permanence.
+- Câblage, contrôle au multimètre et essais : [`Guide_arret_urgence.pdf`](Guide_arret_urgence.pdf).
+  À refaire après chaque modification du câblage.
+
+## Avant de brancher une bobine
+
+1. Arrêt d'urgence câblé, `ESTOP_FITTED 1`, essais du guide réussis (bouton enfoncé, fil débranché, second contact).
+2. Profils réglés pour chaque bobine, chaque bobine reliée à la bonne sortie (PARAMÈTRES > BOBINES).
+3. Sorties contrôlées à l'oscilloscope, bobines débranchées : bonne largeur, bonne voie, rien au démarrage ni
+   pendant un flash.
+4. Premier essai à ontime faible, en Transient, bouton à portée de main.

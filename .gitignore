@@ -1,0 +1,11 @@
+/firmware/
+__pycache__/
+/pont/build/
+/pont/dist/
+/pont/vendor/
+pont/_version.py
+src/Version.h
+pont/embed/
+/build/
+/ThunderLink.exe
+/docs/ThunderLink.zip

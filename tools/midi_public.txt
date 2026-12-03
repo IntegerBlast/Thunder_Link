@@ -1,0 +1,14 @@
+# Titres de l'exe public : compositions du domaine public (noms de firmware/midi_memoire.txt).
+# Embarques dans le ThunderLink.exe publie (tools/midi_public.py). L'auteur de chaque fichier .mid n'est pas connu.
+2001 A Space Odyssey
+Amazing Grace (Bagpipes)
+Badinerie (lower pitch)
+Canon in D
+Entertainer
+Fur Elise
+Fur Elise (fast)
+Hall of The Mountain King
+Prelude No1
+Scotland The Brave
+Silent Night
+The Ants Go Marching

@@ -9,7 +9,7 @@ met à jour le boîtier.
 
 ## Mise en route rapide (Windows, sans rien compiler)
 
-1. **Télécharger `ThunderLink.exe`** dans les [Releases](https://github.com/OWNER/thunderlink/releases/latest).
+1. **Télécharger `ThunderLink.exe`** dans les [Releases](https://github.com/IntegerBlast/Thunder_Link/releases/latest).
    Si la carte n'apparaît pas comme port COM : [pilote USB CP210x](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers).
 2. **Flasher l'ESP32** : le brancher en USB, lancer `ThunderLink.exe`, choisir son port, cliquer
    **METTRE À JOUR LE BOÎTIER** puis accepter l'**installation complète** (environ 3 minutes).

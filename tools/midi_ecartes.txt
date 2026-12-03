@@ -1,0 +1,1 @@
+# Fichiers toujours ecartes de la memoire MIDI : un nom de fichier .mid par ligne.
