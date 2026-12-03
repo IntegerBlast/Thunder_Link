@@ -19,14 +19,16 @@ Du matériel nu au boîtier qui démarre. **Tout se fait bobines débranchées.*
 | Élément | Modèle utilisé | Remarques |
 |---|---|---|
 | Carte ESP32 | DevKit ESP32-WROOM (ESP32-D0WD-V3) | **4 Mo de flash minimum** (la table de partitions les occupe tous) ; USB par CP2102 |
-| Écran | Nextion NX8048P050_011R | 5 pouces, 800 × 480, tactile résistif |
+| Écran | Nextion NX8048P070_011R | 7 pouces, 800 × 480, tactile résistif |
 | Sorties | 6 × transistor NPN (BC337, 2N2222) + émetteur fibre (HFBR-1414 ou IF-E96) | Une voie par bobine |
 | Entrée MIDI DIN | Optocoupleur 6N138, diode 1N4148, résistances | Facultatif |
 | Arrêt d'urgence | Bouton coup de poing à **deux contacts NF** | Le premier informe l'ESP32, le second coupe le 5 V des émetteurs |
-| Alimentation | 5 V 2 A | L'écran prend à lui seul environ 0,5 A |
+| Alimentation | 5 V 2 A | L'écran 7 pouces consomme trop pour l'USB du PC |
 | Module microSD | — | **Pas encore utilisé** : le lecteur microSD n'est pas encore fait |
 
 ## 2. Câblage
+
+[![Vue d'ensemble du câblage](images/cablage.png)](Plans_de_cablage.pdf)
 
 Les plans complets sont dans [`Plans_de_cablage.pdf`](Plans_de_cablage.pdf) (six plans) et, pour l'arrêt
 d'urgence, dans [`Guide_arret_urgence.pdf`](Guide_arret_urgence.pdf). Les mêmes schémas s'affichent sur
@@ -66,12 +68,12 @@ n'est pas encore fait.
 
 1. Télécharger `Syntherrupter_Firmwares_v4.3.0-beta.4.zip` depuis
    <https://github.com/MMMZZZZ/Syntherrupter/releases/tag/v4.3.0-beta.4>.
-2. En extraire **`Syntherrupter_Nextion_NX8048P050_011.tft`** (pour un NX8048P050_011R).
+2. En extraire **`Syntherrupter_Nextion_NX8048P070_011.tft`** (pour un NX8048P070_011R).
 3. Le copier **seul** sur une carte microSD formatée en FAT32.
 4. Écran hors tension : insérer la carte, mettre sous tension, attendre la fin de la mise à jour affichée.
 5. Couper, retirer la carte, remettre sous tension.
 
-Seul le NX8048P050_011R a été essayé. Les autres écrans 800 × 480 de la même série ont un fichier dans le même
+Seul le NX8048P070_011R a été essayé. Les autres écrans 800 × 480 (5 ou 7 pouces) ont un fichier dans le même
 zip, mais ils n'ont pas été essayés.
 
 ## 4. Logiciels à installer

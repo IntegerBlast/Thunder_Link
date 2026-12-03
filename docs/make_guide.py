@@ -142,7 +142,7 @@ def table(head, rows, widths):
 
 
 # ------------------------------------------------------------------ 1
-page("Guide de l'interface", "Thunder Link pour ESP32 et écran Nextion NX8048P050. Les images sont dessinées à partir des commandes envoyées à l'écran ; les polices réelles diffèrent un peu.")
+page("Guide de l'interface", "Thunder Link pour ESP32 et écran Nextion NX8048P070 (7 pouces). Les images sont dessinées à partir des commandes envoyées à l'écran ; les polices réelles diffèrent un peu.")
 h2("À lire d'abord", RED)
 para(("" if _ESTOP else "<b>Cette version sert aux essais, bobines débranchées.</b> L'E-stop physique y est désactivé : l'écran le rappelle en haut (« E-STOP DÉSACTIVÉ »). ")
      + "<b>Lecteur sur carte microSD : pas encore fait</b> (le lecteur joue la mémoire interne). "

@@ -1,11 +1,11 @@
 # Thunder Link
 
-**Interrupteur pour bobines Tesla sur ESP32, avec écran tactile Nextion 5 pouces.**
+**Interrupteur pour bobines Tesla sur ESP32, avec écran tactile Nextion 7 pouces.**
 Jusqu'à 6 bobines commandées par fibre optique : mode Transient, MIDI en direct (USB et prise DIN),
 lecteur de fichiers MIDI en mémoire, page web de contrôle, et un logiciel PC qui sert de pont MIDI et
 met à jour le boîtier.
 
-<p align="center"><img src="docs/photos/3579.jpg" alt="Le boîtier Thunder Link ouvert : valise orange, écran tactile 5 pouces sur le tableau MIDI PRO" width="420"></p>
+<p align="center"><img src="docs/photos/3579.jpg" alt="Le boîtier Thunder Link ouvert : valise orange, écran tactile 7 pouces sur le tableau MIDI PRO" width="420"></p>
 
 ## Mise en route rapide (Windows, sans rien compiler)
 
@@ -13,10 +13,16 @@ met à jour le boîtier.
    Si la carte n'apparaît pas comme port COM : [pilote USB CP210x](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers).
 2. **Flasher l'ESP32** : le brancher en USB, lancer `ThunderLink.exe`, choisir son port, cliquer
    **METTRE À JOUR LE BOÎTIER** puis accepter l'**installation complète** (environ 3 minutes).
-3. **Préparer l'écran** (une seule fois) : copier `Syntherrupter_Nextion_NX8048P050_011.tft`, pris dans
+3. **Préparer l'écran** (une seule fois) : copier `Syntherrupter_Nextion_NX8048P070_011.tft`, pris dans
    [ce zip de Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter/releases/download/v4.3.0-beta.4/Syntherrupter_Firmwares_v4.3.0-beta.4.zip),
    seul sur une microSD FAT32, l'insérer dans l'écran Nextion et le mettre sous tension.
-4. **Câbler**, hors tension et sans bobine ([plans détaillés](docs/Plans_de_cablage.pdf)) :
+4. **Câbler**, hors tension et sans bobine. Les signaux de l'ESP32 sont en **3,3 V** : jamais de 5 V sur une
+   broche GPIO ; toutes les masses sont reliées.
+
+   [![Schéma de câblage : l'ESP32 et ce qui se branche sur chaque broche](docs/images/cablage.png)](docs/Plans_de_cablage.pdf)
+
+   **→ [Plans de câblage complets (PDF)](docs/Plans_de_cablage.pdf)** : une page par montage, avec les composants
+   (sorties vers les émetteurs fibre, écran et alimentation, prise MIDI DIN, arrêt d'urgence). En résumé :
 
    | ESP32 | Relier à |
    |---|---|
@@ -34,12 +40,12 @@ l'[arrêt d'urgence](docs/Guide_arret_urgence.pdf). La mémoire MIDI installée 
 Pachelbel, Grieg, Joplin…, liste dans [`tools/midi_public.txt`](tools/midi_public.txt)) ; pour y mettre vos morceaux, voir [Installation § 7](docs/INSTALLATION.md#7-mémoire-midi-facultatif).
 
 > *English summary — Thunder Link is an ESP32 interrupter for up to six Tesla coils, driven through
-> fiber optics, with a Nextion 5" touch screen. It offers burst/transient mode, live MIDI (USB and DIN),
+> fiber optics, with a Nextion 7" touch screen. It offers burst/transient mode, live MIDI (USB and DIN),
 > an onboard MIDI file player, a Wi-Fi control page and a Windows MIDI bridge / firmware updater.
 > It started from [Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter) and is a full rewrite.
 > The interface and documentation are in French. License: MPL-2.0.
 > Quick start (Windows): download `ThunderLink.exe` from Releases, plug in a bare ESP32, click
-> METTRE À JOUR LE BOÎTIER and accept the full install, load the Syntherrupter NX8048P050_011 TFT on the
+> METTRE À JOUR LE BOÎTIER and accept the full install, load the Syntherrupter NX8048P070_011 TFT on the
 > screen, then wire as in the table above (the emergency stop on GPIO34 is required).*
 
 ## Le prototype
@@ -107,7 +113,7 @@ Pas encore fait ou pas encore essayé :
 | Élément | Modèle utilisé |
 |---|---|
 | Carte | ESP32 DevKit (ESP32-WROOM, ESP32-D0WD-V3, **4 Mo** de flash, USB CP2102) |
-| Écran | Nextion **NX8048P050_011R** (5 pouces, 800 × 480, tactile) |
+| Écran | Nextion **NX8048P070_011R** (7 pouces, 800 × 480, tactile résistif) |
 | Sorties | 6 émetteurs fibre optique (HFBR-1414 ou IF-E96) par transistor NPN |
 | MIDI DIN | Optocoupleur 6N138 |
 | Arrêt d'urgence | Bouton coup de poing à **deux contacts NF** |

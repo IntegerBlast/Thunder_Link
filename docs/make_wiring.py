@@ -59,7 +59,7 @@ def new_page(title, sub=""):
     c.drawString(M, H - 46, title)
     c.setFont("A", 9)
     c.setFillColor(GREY)
-    c.drawString(M, H - 62, sub or "Thunder Link - ESP32 WROOM + Nextion NX8048P050")
+    c.drawString(M, H - 62, sub or "Thunder Link - ESP32 WROOM + Nextion NX8048P070")
     c.drawRightString(W - M, 24, "Plans de câblage  -  page %d  -  " % page_no + SIGNATURE)
     y = H - 82
 
@@ -335,10 +335,10 @@ para("<b>Contrôle avant toute bobine</b> : oscilloscope sur le collecteur de ch
 para("Si votre récepteur fonctionne « lumière = arrêt » (inversé), ne pas inverser le câblage : adapter le logiciel (niveau de repos des sorties, src/hal/RMTOut).", style=small)
 
 # ================================================================== page 3
-new_page("2. Écran Nextion et alimentation", "NX8048P050_011R, nappe 4 fils fournie avec l'écran")
+new_page("2. Écran Nextion et alimentation", "NX8048P070_011R (7 pouces), nappe 4 fils fournie avec l'écran")
 top = y - 10
 e = chip(M + 10, top, 130, 110, "ESP32", right=["5V / VIN", "GND", "GPIO%d (TX2)" % P["NEXTION_TX"], "GPIO%d (RX2)" % P["NEXTION_RX"]], col=GREEN, fill="#eef8f2", pitch=20)
-n = chip(M + 330, top, 130, 110, "Nextion 5\"", left=["+5V (rouge)", "GND (noir)", "RX (jaune)", "TX (bleu)"], col=BLUE, fill="#eef3fb", pitch=20)
+n = chip(M + 330, top, 130, 110, "Nextion 7\"", left=["+5V (rouge)", "GND (noir)", "RX (jaune)", "TX (bleu)"], col=BLUE, fill="#eef3fb", pitch=20)
 for a, b_, col_ in (("5V / VIN", "+5V (rouge)", RED), ("GND", "GND (noir)", INK)):
     wire(e[a], n[b_], col=col_)
 mx = (e["GPIO%d (TX2)" % P["NEXTION_TX"]][0] + n["RX (jaune)"][0]) / 2
@@ -365,7 +365,7 @@ cap((x5, cy), (x0, cy))
 text(x0 + 10, cy - 3, "470 µF (+ côté 5 V)", 7.5)
 y = top - 260
 para("- Les fils <b>se croisent</b> : TX de l'un vers RX de l'autre. Inversés, rien ne casse mais l'écran reste muet.<br/>"
-     "- L'écran 5\" consomme environ 0,5 A : <b>alimentation 5 V séparée</b> (2 A), pas la broche 5 V de l'ESP32 alimentée par l'USB du PC.<br/>"
+     "- L'écran 7\" consomme trop pour l'USB : <b>alimentation 5 V séparée</b> (2 A), pas la broche 5 V de l'ESP32 alimentée par l'USB du PC.<br/>"
      "- Cette alimentation peut aussi alimenter l'ESP32 par sa broche 5V/VIN. Le câble USB peut rester branché en même temps "
      "(la carte a une diode), pour Thunder Link et les mises à jour.<br/>"
      "- Les sorties de l'écran sont en 3,3 V, ses entrées acceptent 3,3 V : <b>pas d'adaptateur de niveau</b>.<br/>"

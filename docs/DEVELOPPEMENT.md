@@ -70,6 +70,7 @@ l'état de l'arrêt d'urgence sont lus dans `src/Config.h`.
 ```
 cd docs
 python make_wiring.py           # Plans_de_cablage.pdf
+python ../tools/image_cablage.py  # images/cablage.png du README (pip install pymupdf)
 python make_estop_guide.py      # Guide_arret_urgence.pdf
 python make_sd_guide.py         # Guide_module_SD.pdf
 set UI_DUMP=ui.txt && python ../test/run_tests.py ui
