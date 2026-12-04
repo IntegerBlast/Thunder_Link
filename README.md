@@ -5,7 +5,10 @@ Jusqu'à 6 bobines commandées par fibre optique : mode Transient, MIDI en direc
 lecteur de fichiers MIDI en mémoire, page web de contrôle, et un logiciel PC qui sert de pont MIDI et
 met à jour le boîtier.
 
-<p align="center"><img src="docs/photos/3579.jpg" alt="Le boîtier Thunder Link ouvert : valise orange, écran tactile 7 pouces sur le tableau MIDI PRO" width="420"></p>
+<p align="center">
+  <img src="docs/photos/3579.jpg" alt="Le boîtier Thunder Link ouvert : valise orange, écran tactile 7 pouces sur le tableau MIDI PRO" height="420">
+  <img src="docs/photos/3581.jpg" alt="Une bobine Tesla en marche commandée par Thunder Link : grands éclairs violets" height="420">
+</p>
 
 ## Mise en route rapide (Windows, sans rien compiler)
 
