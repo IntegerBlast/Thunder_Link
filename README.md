@@ -93,11 +93,13 @@ en haut de l'écran) ; il est activé dans les sources publiées.*
 
 ## État du projet
 
-Version **1.8**. Thunder Link a été **essayé sur une bobine Tesla en marche**, à 1,30 m des éclairs, sans aucun problème, avec
-un bon blindage du boîtier (vidéo bientôt sur YouTube).
-Essayé aussi sur une vraie carte, bobines débranchées :
-interface, profils et leur enregistrement, MIDI depuis le PC, lecteur de la mémoire interne, tableau
-MIDI PRO et enveloppes PERSO, page web (téléphone et PC fixe par la box), mise à jour et installation par `ThunderLink.exe`.
+Version **1.8**. Thunder Link a été **essayé sur une bobine Tesla en marche** et tout fonctionne : profils,
+assignation des canaux depuis les morceaux, mode Transient, enveloppes. Essai à 1,30 m des éclairs, sans aucun
+problème, avec un bon blindage du boîtier (vidéo bientôt sur YouTube).
+
+Essayé aussi sur la carte : enregistrement des profils, MIDI depuis le PC, lecteur de la mémoire interne,
+tableau MIDI PRO et enveloppes PERSO, page web (téléphone et PC fixe par la box), mise à jour et installation
+par `ThunderLink.exe`.
 
 Pas encore fait ou pas encore essayé :
 
