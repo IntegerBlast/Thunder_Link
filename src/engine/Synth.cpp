@@ -55,7 +55,7 @@ bool EnvLib::ok() const
 
 const char* MidiConfig::envName(uint32_t i)
 {
-    static const char* const N[] = {"ORGUE", "PIANO", "PAD", "STACCATO", "BASSE", "LEGATO"};
+    static const char* const N[] = {"ORGAN", "PIANO", "PAD", "STACCATO", "BASS", "LEGATO"};
     return i < ENVELOPES ? N[i] : "?";
 }
 

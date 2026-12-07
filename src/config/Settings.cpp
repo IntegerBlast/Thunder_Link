@@ -35,21 +35,21 @@ const char* CoilProfile::problem() const
 {
     if (!name[0] || name[NAME_LEN])
     {
-        return "Nom manquant";
+        return "Missing name";
     }
     for (uint32_t i = 0; i < NAME_LEN && name[i]; i++)
     {
         if (name[i] < 32 || name[i] > 126 || name[i] == '"' || name[i] == '\\')
         {
-            return "Nom invalide";
+            return "Invalid name";
         }
     }
-    if (maxOntimeUS < MIN_ONTIME_US || maxOntimeUS > HARD_MAX_ONTIME_US) return "Ontime max invalide";
-    if (minOntimeUS > maxOntimeUS)                                       return "Ontime min > ontime max";
-    if (minOfftimeUS < HARD_MIN_OFFTIME_US || minOfftimeUS > MAX_OFF_US) return "Offtime min invalide";
-    if (maxDutyPerm < 1 || maxDutyPerm > HARD_MAX_DUTY_PERM)             return "Duty max invalide";
-    if (maxVoices < 1 || maxVoices > MAX_VOICES)                         return "Voix max invalide";
-    if (maxOntimeUS > maxDutyPerm * 100u)                                return "Ontime trop long pour ce duty";
+    if (maxOntimeUS < MIN_ONTIME_US || maxOntimeUS > HARD_MAX_ONTIME_US) return "Invalid max ontime";
+    if (minOntimeUS > maxOntimeUS)                                       return "Min ontime > max ontime";
+    if (minOfftimeUS < HARD_MIN_OFFTIME_US || minOfftimeUS > MAX_OFF_US) return "Invalid min offtime";
+    if (maxDutyPerm < 1 || maxDutyPerm > HARD_MAX_DUTY_PERM)             return "Invalid max duty";
+    if (maxVoices < 1 || maxVoices > MAX_VOICES)                         return "Invalid max voices";
+    if (maxOntimeUS > maxDutyPerm * 100u)                                return "Ontime too long for this duty";
     return nullptr;
 }
 
@@ -70,7 +70,7 @@ void Settings::defaults()
     memset((void*) &d, 0, sizeof(d));
     d.version = VERSION;
     d.count   = 1;
-    d.profiles[0].setDefault("Prudent");
+    d.profiles[0].setDefault("Careful");
     d.coils = COIL_COUNT;
     d.midi.setDefault();
 }
@@ -468,8 +468,8 @@ Settings::Result Settings::saveForCoil(uint32_t coil, const CoilProfile& p)
     d.profiles[i] = p;
     if (shared && !strcmp(p.name, previous.profiles[at].name))
     {
-        char n[CoilProfile::NAME_LEN + 1] = "Bobine 1";
-        n[7] = (char) ('1' + coil);
+        char n[CoilProfile::NAME_LEN + 1] = "Coil 1";
+        n[5] = (char) ('1' + coil);
         d.profiles[i].setName(n);
     }
     d.active[coil] = (uint8_t) i;
@@ -519,7 +519,7 @@ const char* Settings::coilName(uint32_t coil)
     {
         return d.coilNames[coil];
     }
-    snprintf(def[coil], sizeof(def[coil]), "Bobine %lu", (unsigned long) coil + 1);
+    snprintf(def[coil], sizeof(def[coil]), "Coil %lu", (unsigned long) coil + 1);
     return def[coil];
 }
 
@@ -539,7 +539,7 @@ Settings::Result Settings::saveCoilName(uint32_t coil, const char* name)
         if ((uint8_t) *c < 32 || *c == '"' || *c == '\\') return Result::INVALID;
     }
     char def[12];
-    snprintf(def, sizeof(def), "Bobine %lu", (unsigned long) coil + 1);
+    snprintf(def, sizeof(def), "Coil %lu", (unsigned long) coil + 1);
     previous = d;
     memset(d.coilNames[coil], 0, sizeof(d.coilNames[coil]));
     if (name && name[0] && strcmp(name, def))
@@ -707,13 +707,13 @@ const char* Settings::text(Result r)
 {
     switch (r)
     {
-        case Result::OK:      return "Enregistré";
-        case Result::ARMED:   return "Désarmer toutes les bobines";
-        case Result::BUSY:    return "Réessayer";
-        case Result::IN_USE:  return "Profil utilisé par une bobine";
-        case Result::FULL:    return "32 profils : liste pleine";
-        case Result::INVALID: return "Valeur invalide";
-        case Result::SONGS_FULL: return "64 morceaux réglés : liste pleine";
-        default:              return "Échec d'enregistrement";
+        case Result::OK:      return "Saved";
+        case Result::ARMED:   return "Disarm all coils";
+        case Result::BUSY:    return "Try again";
+        case Result::IN_USE:  return "Profile used by a coil";
+        case Result::FULL:    return "32 profiles: list full";
+        case Result::INVALID: return "Invalid value";
+        case Result::SONGS_FULL: return "64 song settings: list full";
+        default:              return "Saving failed";
     }
 }

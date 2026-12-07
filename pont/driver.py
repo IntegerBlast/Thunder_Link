@@ -33,10 +33,10 @@ def verify(path):
     import hashlib
     h = hashlib.sha256(open(path, "rb").read()).hexdigest().upper()
     if h != SHA256:
-        return "empreinte inattendue"
+        return "unexpected checksum"
     out = _ps("$s=Get-AuthenticodeSignature -LiteralPath '%s'; $s.Status.ToString() + '|' + $s.SignerCertificate.Subject" % path.replace("'", "''"))
     if not out.startswith("Valid|") or "CN=Tobias Erichsen" not in out:
-        return "signature invalide (%s)" % out[:60]
+        return "invalid signature (%s)" % out[:60]
     return ""
 
 
@@ -44,9 +44,9 @@ def install():
     """Lance l'installateur (demande administrateur) et attend. Renvoie '' si le pilote est la."""
     p = bundled()
     if not p:
-        return "installateur absent de Thunder Link"
+        return "installer missing from Thunder Link"
     err = verify(p)
     if err:
         return err
     _ps("Start-Process -FilePath '%s' -Verb RunAs -Wait" % p.replace("'", "''"))
-    return "" if present() else "pilote toujours absent (installation annulée ?)"
+    return "" if present() else "driver still missing (installation cancelled?)"

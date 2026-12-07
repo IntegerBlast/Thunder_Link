@@ -1,59 +1,59 @@
-# Notices et crédits
+# Notices and credits
 
-Thunder Link est distribué sous la **Mozilla Public License 2.0** (fichier [`LICENSE`](LICENSE)).
+Thunder Link is distributed under the **Mozilla Public License 2.0** (file [`LICENSE`](LICENSE)).
 
 ## Syntherrupter
 
-Thunder Link est parti de **Syntherrupter**, de Max Zuidberg (MMMZZZZ),
-<https://github.com/MMMZZZZ/Syntherrupter>, sous licence **MPL-2.0**.
+Thunder Link started from **Syntherrupter**, by Max Zuidberg (MMMZZZZ),
+<https://github.com/MMMZZZZ/Syntherrupter>, under the **MPL-2.0** license.
 
-- Une première version (v1) était un portage de Syntherrupter sur ESP32. La version actuelle (v2) est
-  une réécriture complète ; Syntherrupter a servi de référence pour l'organisation de l'interface.
-- Certains fichiers de `src/hal/` viennent de ce portage et gardent leur en-tête d'origine
-  (par exemple `src/hal/Buffer.h`, auteur Max Zuidberg).
-- `src/ui/Fonts.h` contient l'ordre des polices et la largeur des caractères lus dans le fichier
-  d'écran Nextion de Syntherrupter **v4.3.0-beta.4**. L'interface s'affiche avec ce fichier d'écran,
-  qui n'est pas inclus ici : voir [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
+- A first version (v1) was a port of Syntherrupter to the ESP32. The current version (v2) is
+  a complete rewrite; Syntherrupter was used as a reference for the organization of the interface.
+- Some files of `src/hal/` come from that port and keep their original header
+  (for example `src/hal/Buffer.h`, author Max Zuidberg).
+- `src/ui/Fonts.h` holds the font order and the character widths read from Syntherrupter's
+  **v4.3.0-beta.4** Nextion screen file. The interface is displayed with that screen file,
+  which is not included here: see [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
-## Mode QCW : générateur de rampe de Finn Hammer
+## QCW mode: Finn Hammer's ramp generator
 
-La forme du tir QCW et ses valeurs (WICK de 2 ms, ontime décalé de 1 ms, rampe puis descente au cinquième de la
-montée, PWM du buck vers 31 kHz) reprennent le générateur de rampe QCW de **Finn Hammer**
-(`QCW_ramp_generator.ino`, 2019). Le code de Thunder Link est écrit pour l'ESP32 (`src/engine/Qcw.cpp`) ;
-le croquis de Finn Hammer n'est pas inclus dans ce dépôt.
+The QCW shot's shape and its values (2 ms WICK, ontime shifted by 1 ms, ramp then fall at one fifth of the
+rise, buck PWM around 31 kHz) follow **Finn Hammer**'s QCW ramp generator
+(`QCW_ramp_generator.ino`, 2019). Thunder Link's code is written for the ESP32 (`src/engine/Qcw.cpp`);
+Finn Hammer's sketch is not included in this repository.
 
-## Logiciel PC (`pont/`)
+## PC program (`pont/`)
 
-Le code du pont est fourni ; les éléments suivants ne sont pas dans le dépôt et gardent leur propre licence :
+The bridge's code is provided; the following items are not in the repository and keep their own license:
 
-- **teVirtualMIDI / loopMIDI**, de Tobias Erichsen (<https://www.tobias-erichsen.de/software/loopmidi.html>) :
-  pilote du port MIDI virtuel, gratuit pour un usage non commercial, **à installer par l'utilisateur**.
-  Sans `--public`, `pont/build.py` télécharge son installateur officiel et l'embarque dans l'exe : un tel exe
-  est pour un usage personnel, **ne pas le redistribuer** sans l'accord de l'auteur de loopMIDI.
+- **teVirtualMIDI / loopMIDI**, by Tobias Erichsen (<https://www.tobias-erichsen.de/software/loopmidi.html>):
+  virtual MIDI port driver, free for non-commercial use, **to be installed by the user**.
+  Without `--public`, `pont/build.py` downloads its official installer and embeds it in the exe: such an exe
+  is for personal use, **do not redistribute it** without the agreement of loopMIDI's author.
 - **esptool** (Espressif, GPL-2.0-or-later), **python-rtmidi** (MIT), **pyserial** (BSD-3-Clause),
-  **PyInstaller** : installés par `pip` ; embarqués dans l'exe construit (voir plus bas).
-- Pilote USB **CP210x** de Silicon Labs : à télécharger chez Silicon Labs, non inclus.
+  **PyInstaller**: installed by `pip`; embedded in the built exe (see below).
+- Silicon Labs **CP210x** USB driver: to be downloaded from Silicon Labs, not included.
 
-## Contenu de `ThunderLink.exe` publié (Releases)
+## Contents of the published `ThunderLink.exe` (Releases)
 
-Construit par `python pont/build.py --public` (PyInstaller). Il contient :
+Built by `python pont/build.py --public` (PyInstaller). It contains:
 
-- le code du pont (ce dépôt, MPL-2.0) et le programme du boîtier compilé depuis ce dépôt ;
-- **esptool** (Espressif, GPL-2.0-or-later) : <https://github.com/espressif/esptool> ;
-- **python-rtmidi** et RtMidi (MIT) : <https://github.com/SpotlightKid/python-rtmidi> ;
-- **pyserial** (BSD-3-Clause) : <https://github.com/pyserial/pyserial> ;
-- l'interpréteur **Python** (licence PSF) et Tcl/Tk (licence de type BSD) ;
-- le chargeur de démarrage de l'ESP32 (core Arduino ESP32 d'Espressif, Apache-2.0).
+- the bridge's code (this repository, MPL-2.0) and the interrupter firmware compiled from this repository;
+- **esptool** (Espressif, GPL-2.0-or-later): <https://github.com/espressif/esptool>;
+- **python-rtmidi** and RtMidi (MIT): <https://github.com/SpotlightKid/python-rtmidi>;
+- **pyserial** (BSD-3-Clause): <https://github.com/pyserial/pyserial>;
+- the **Python** interpreter (PSF license) and Tcl/Tk (BSD-style license);
+- the ESP32 bootloader (Espressif's Arduino ESP32 core, Apache-2.0).
 
-Il ne contient **pas l'installateur de loopMIDI** (à télécharger chez son auteur).
+It does **not** contain the loopMIDI installer (to be downloaded from its author).
 
-## Fichiers MIDI
+## MIDI files
 
-Le dépôt ne contient aucun fichier MIDI. `ThunderLink.exe` publié installe 12 fichiers MIDI de compositions
-du domaine public : Bach, Beethoven, Pachelbel, Grieg, Joplin, Strauss et airs traditionnels (liste dans
-[`tools/midi_public.txt`](tools/midi_public.txt)). Les compositions sont libres ; l'auteur de chaque
-transcription `.mid` n'est pas connu : si vous en êtes l'auteur et souhaitez une mention ou son retrait,
-ouvrez une issue.
+The repository contains no MIDI file. The published `ThunderLink.exe` installs 12 MIDI files of public domain
+compositions: Bach, Beethoven, Pachelbel, Grieg, Joplin, Strauss and traditional tunes (list in
+[`tools/midi_public.txt`](tools/midi_public.txt)). The compositions are free; the author of each
+`.mid` transcription is not known: if you are the author and would like a credit or its removal,
+open an issue.
 
-`tools/midi_memoire.py` fabrique la mémoire MIDI du boîtier à partir de vos propres fichiers ; vérifiez que
-vous avez le droit de les utiliser.
+`tools/midi_memoire.py` builds the interrupter's MIDI memory from your own files; make sure
+you have the right to use them.

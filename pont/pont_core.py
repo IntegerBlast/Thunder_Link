@@ -25,7 +25,7 @@ STATE_REQUEST = bytes([0xF0, 0x7D, 0x01, 0xF7])
 ALL_OFF = b"".join(bytes([0xB0 | c, 64, 0, 0xB0 | c, 123, 0, 0xB0 | c, 120, 0]) for c in range(16))
 SILICON_LABS = (0x10C4, 0xEA60)
 VIRTUAL_NAME = "Thunder Link"
-VIRTUAL_LABEL = VIRTUAL_NAME + " (créé par le pont)"
+VIRTUAL_LABEL = VIRTUAL_NAME + " (created by the bridge)"
 TE_PARSE_RX, TE_RX_ONLY = 1, 4
 MIDI_CLOCK = 0xF8
 
@@ -112,7 +112,7 @@ class VirtualPort:
         try:
             te = ctypes.WinDLL(dll, use_last_error=True)
         except OSError:
-            raise OSError("pilote teVirtualMIDI absent : installer loopMIDI (seul son pilote sert)")
+            raise OSError("teVirtualMIDI driver missing: install loopMIDI (only its driver is used)")
         te.virtualMIDICreatePortEx2.restype = ctypes.c_void_p
         te.virtualMIDICreatePortEx2.argtypes = [ctypes.c_wchar_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32]
         te.virtualMIDIGetData.restype = ctypes.c_int
@@ -127,9 +127,9 @@ class VirtualPort:
                 break
             err = ctypes.get_last_error()
             if err in (183, 1379):  # nom deja utilise
-                raise OSError("le nom « %s » est déjà pris (port loopMIDI du même nom ? le supprimer)" % name)
+                raise OSError("the name \"%s\" is already taken (loopMIDI port with the same name? delete it)" % name)
         if not h:
-            raise OSError("création du port MIDI impossible (erreur Windows %d)" % err)
+            raise OSError("cannot create the MIDI port (Windows error %d)" % err)
         self.te, self.h, self.name, self.on_data = te, h, name, on_data
         self.t = threading.Thread(target=self._run, args=(h,), daemon=True)
         self.t.start()
@@ -162,7 +162,7 @@ class RtInput:
         names = midi_inputs()
         i = find_midi(names, name)
         if i < 0:
-            raise OSError("entrée MIDI absente : " + name)
+            raise OSError("MIDI input missing: " + name)
         self.name = name
         self.m = rtmidi.MidiIn()
         # Sysex et Active Sensing transmis (la carte s'en sert) ; horloge ignoree.
@@ -192,7 +192,7 @@ class Bridge:
         self.bytes = 0
         self.state = {}
         self.state_time = 0.0
-        self.status = "ARRÊTÉ"
+        self.status = "STOPPED"
         self._q = queue.Queue(maxsize=4096)
         self._stop = threading.Event()
         self._serial = None
@@ -256,7 +256,7 @@ class Bridge:
                     last_request = time.time()
                     s.write(STATE_REQUEST)
             except Exception as e:
-                self._lost("port série perdu : %s" % e)
+                self._lost("serial port lost: %s" % e)
 
     def _reader(self):
         buf = b""
@@ -268,7 +268,7 @@ class Bridge:
             try:
                 buf += s.read(256)
             except Exception as e:
-                self._lost("port série perdu : %s" % e)
+                self._lost("serial port lost: %s" % e)
                 continue
             while b"\n" in buf:
                 line, buf = buf.split(b"\n", 1)
@@ -282,7 +282,7 @@ class Bridge:
     def _lost(self, why):
         if self._serial:
             self._close_serial(notes_off=False)
-            self.status = "RECONNEXION"
+            self.status = "RECONNECTING"
             self.on_event("erreur", why)
 
     def _supervisor(self):
@@ -290,23 +290,23 @@ class Bridge:
             try:
                 if self._midi and not self._midi.alive():
                     self._close_midi()
-                    raise OSError("source MIDI disparue")
+                    raise OSError("MIDI source gone")
                 if not self._midi:
                     self._midi = self._open_midi()
-                    self.on_event("info", ("sortie MIDI créée : « %s »" % self.virtual_name) if self.virtual
-                                  else "entrée MIDI ouverte : " + self.midi_name)
+                    self.on_event("info", ("MIDI output created: \"%s\"" % self.virtual_name) if self.virtual
+                                  else "MIDI input opened: " + self.midi_name)
                 if not self._serial:
                     self._serial = open_serial(self.port, self.url)
-                    self.status = "CONNECTÉ"
-                    self.on_event("info", "port ouvert : %s (DTR et RTS inactifs)" % self.port)
+                    self.status = "CONNECTED"
+                    self.on_event("info", "port open: %s (DTR and RTS inactive)" % self.port)
             except Exception as e:
-                self.status = "RECONNEXION"
+                self.status = "RECONNECTING"
                 self.on_event("erreur", str(e))
             self._stop.wait(2)
 
     def start(self):
         self._stop.clear()
-        self.status = "DÉMARRAGE"
+        self.status = "STARTING"
         for f in (self._supervisor, self._writer, self._reader):
             t = threading.Thread(target=f, daemon=True)
             t.start()
@@ -319,7 +319,7 @@ class Bridge:
         self._threads.clear()
         self._close_midi()
         self._close_serial(notes_off=True)
-        self.status = "ARRÊTÉ"
+        self.status = "STOPPED"
 
     def all_notes_off(self):
         """Envoye avant toute note en attente."""

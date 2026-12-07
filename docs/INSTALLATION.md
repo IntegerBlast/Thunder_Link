@@ -1,100 +1,100 @@
 # Installation
 
-Du matériel nu au boîtier qui démarre. **Tout se fait bobines débranchées.**
+From bare hardware to an interrupter that boots. **Everything is done with the coils disconnected.**
 
-1. [Matériel](#1-matériel)
-2. [Câblage](#2-câblage)
-3. [Écran Nextion](#3-écran-nextion)
-4. [Logiciels à installer](#4-logiciels-à-installer)
-5. [Compiler](#5-compiler)
-6. [Flasher la carte](#6-flasher-la-carte)
-7. [Mémoire MIDI (facultatif)](#7-mémoire-midi-facultatif)
-8. [Premier démarrage](#8-premier-démarrage)
-9. [Dépannage](#9-dépannage)
+1. [Hardware](#1-hardware)
+2. [Wiring](#2-wiring)
+3. [Nextion screen](#3-nextion-screen)
+4. [Software to install](#4-software-to-install)
+5. [Compiling](#5-compiling)
+6. [Flashing the board](#6-flashing-the-board)
+7. [MIDI memory (optional)](#7-midi-memory-optional)
+8. [First power-up](#8-first-power-up)
+9. [Troubleshooting](#9-troubleshooting)
 
 ---
 
-## 1. Matériel
+## 1. Hardware
 
-| Élément | Modèle utilisé | Remarques |
+| Part | Model used | Notes |
 |---|---|---|
-| Carte ESP32 | DevKit ESP32-WROOM (ESP32-D0WD-V3) | **4 Mo de flash minimum** (la table de partitions les occupe tous) ; USB par CP2102 |
-| Écran | Nextion NX8048P070_011R | 7 pouces, 800 × 480, tactile résistif |
-| Sorties | 6 × transistor NPN (BC337, 2N2222) + émetteur fibre (HFBR-1414 ou IF-E96) | Une voie par bobine |
-| Entrée MIDI DIN | Optocoupleur 6N138, diode 1N4148, résistances | Facultatif |
-| Arrêt d'urgence | Bouton coup de poing à **deux contacts NF** | Le premier informe l'ESP32, le second coupe le 5 V des émetteurs |
-| Alimentation | 5 V 2 A | L'écran 7 pouces consomme trop pour l'USB du PC |
-| Module microSD | — | **Pas encore utilisé** : le lecteur microSD n'est pas encore fait |
+| ESP32 board | DevKit ESP32-WROOM (ESP32-D0WD-V3) | **4 MB of flash minimum** (the partition table uses all of it); USB through CP2102 |
+| Screen | Nextion NX8048P070_011R | 7 inch, 800 × 480, resistive touch |
+| Outputs | 6 × NPN transistor (BC337, 2N2222) + fiber transmitter (HFBR-1414 or IF-E96) | One channel per coil |
+| MIDI DIN input | 6N138 optocoupler, 1N4148 diode, resistors | Optional |
+| Emergency stop | Mushroom button with **two NC contacts** | The first one informs the ESP32, the second one cuts the transmitters' 5 V |
+| Power supply | 5 V 2 A | The 7 inch screen draws too much for the PC's USB |
+| microSD module | 3.3 V SPI module, 2 × 10 k | Optional: MIDI file player on a card (see `SD_module_guide.pdf`) |
 
-## 2. Câblage
+## 2. Wiring
 
-[![Vue d'ensemble du câblage](images/cablage.png)](Plans_de_cablage.pdf)
+[![Wiring overview](images/wiring.png)](Wiring_diagrams.pdf)
 
-Les plans complets sont dans [`Plans_de_cablage.pdf`](Plans_de_cablage.pdf) (six plans) et, pour l'arrêt
-d'urgence, dans [`Guide_arret_urgence.pdf`](Guide_arret_urgence.pdf). Les mêmes schémas s'affichent sur
-l'écran : PARAMÈTRES > CÂBLAGE. Les broches viennent de [`src/Config.h`](../src/Config.h).
+The complete diagrams are in [`Wiring_diagrams.pdf`](Wiring_diagrams.pdf) (six diagrams) and, for the emergency
+stop, in [`Emergency_stop_guide.pdf`](Emergency_stop_guide.pdf). The same diagrams are shown on
+the screen: SETTINGS > WIRING. The pins come from [`src/Config.h`](../src/Config.h).
 
-| Fonction | Broche ESP32 |
+| Function | ESP32 pin |
 |---|---|
-| Sorties 1 à 6 | GPIO 18, 19, 21, 22, 23, 27 |
-| Écran Nextion | GPIO 17 (TX) → RX de l'écran, GPIO 16 (RX) ← TX de l'écran |
-| MIDI DIN (sortie du 6N138) | GPIO 32 |
-| Arrêt d'urgence | GPIO 34 |
-| microSD (prévu) | SCK 14, MOSI 13, MISO 35, CS 4 |
+| Outputs 1 to 6 | GPIO 18, 19, 21, 22, 23, 27 |
+| Nextion screen | GPIO 17 (TX) → screen RX, GPIO 16 (RX) ← screen TX |
+| MIDI DIN (6N138 output) | GPIO 32 |
+| Emergency stop | GPIO 34 |
+| microSD (player) | SCK 14, MOSI 13, MISO 35, CS 4 |
 
-Règles à respecter :
+Rules to follow:
 
-- Les signaux de l'ESP32 sont en **3,3 V** : jamais de 5 V sur une broche GPIO. Toutes les masses sont reliées.
-- **Sorties** : GPIO → 1 kΩ → base du transistor, et **10 kΩ entre base et masse** (LED éteinte au démarrage
-  et pendant un flash). Collecteur → LED de l'émetteur → résistance → +5 V. Niveau haut = LED allumée = impulsion.
-  Résistance de LED : 47 Ω pour un HFBR-1414 (60 mA), 100 Ω pour un IF-E96 (30 mA).
-- **Le +5 V des émetteurs passe par le second contact de l'arrêt d'urgence.**
-- **Arrêt d'urgence** : 3,3 V → contact NF n°1 → 1 kΩ → GPIO34, avec 10 kΩ et 100 nF vers la masse.
-  Fermé = marche ; ouvert ou fil coupé = arrêt. GPIO 34 et 35 n'ont pas de tirage interne.
-- **Écran** : fils croisés (TX vers RX). Alimentation **5 V 2 A** à part, pas le 5 V de l'ESP32 alimenté par l'USB du PC ;
-  elle peut aussi alimenter l'ESP32 par sa broche 5V/VIN (le câble USB peut rester branché).
-- **MIDI DIN** : broche 4 de la prise → 220 Ω → anode (2) du 6N138 ; broche 5 → cathode (3) ; 1N4148 en inverse
-  entre 2 et 3. Sortie (6) → GPIO32 avec 1 kΩ vers 3,3 V ; broche 7 → 4,7 kΩ vers la masse ; VCC (8) en 3,3 V ;
-  100 nF entre 8 et 5.
+- The ESP32 signals are **3.3 V**: never 5 V on a GPIO pin. All grounds are connected.
+- **Outputs**: GPIO → 1 kΩ → transistor base, and **10 kΩ between base and ground** (LED off at boot
+  and while flashing). Collector → transmitter LED → resistor → +5 V. High level = LED on = pulse.
+  LED resistor: 47 Ω for an HFBR-1414 (60 mA), 100 Ω for an IF-E96 (30 mA).
+- **The transmitters' +5 V goes through the emergency stop's second contact.**
+- **Emergency stop**: 3.3 V → NC contact no. 1 → 1 kΩ → GPIO34, with 10 kΩ and 100 nF to ground.
+  Closed = run; open or broken wire = stop. GPIO 34 and 35 have no internal pull.
+- **Screen**: crossed wires (TX to RX). Separate **5 V 2 A** supply, not the 5 V of the ESP32 powered by the PC's USB;
+  it can also power the ESP32 through its 5V/VIN pin (the USB cable can stay plugged in).
+- **MIDI DIN**: socket pin 4 → 220 Ω → 6N138 anode (2); pin 5 → cathode (3); 1N4148 reversed
+  between 2 and 3. Output (6) → GPIO32 with 1 kΩ to 3.3 V; pin 7 → 4.7 kΩ to ground; VCC (8) at 3.3 V;
+  100 nF between 8 and 5.
 
-Avant toute bobine : oscilloscope sur le collecteur de chaque transistor, page TRANSIENT, ontime 10 µs. On doit
-voir des impulsions de la bonne largeur sur la bonne voie, et rien à la mise sous tension ni pendant un flash.
+Before any coil: oscilloscope on each transistor's collector, TRANSIENT page, ontime 10 µs. You must
+see pulses of the right width on the right channel, and nothing at power-up or while flashing.
 
-## 3. Écran Nextion
+## 3. Nextion screen
 
-Le programme dessine toute l'interface lui-même, mais il s'appuie sur les polices d'un fichier d'écran
-existant : celui de **Syntherrupter v4.3.0-beta.4** (licence MPL-2.0). Un fichier d'écran propre à Thunder Link
-n'est pas encore fait.
+The program draws the whole interface itself, but it relies on the fonts of an existing screen
+file: the one of **Syntherrupter v4.3.0-beta.4** (MPL-2.0 license). A screen file of Thunder Link's own
+is not done yet.
 
-1. Télécharger `Syntherrupter_Firmwares_v4.3.0-beta.4.zip` depuis
+1. Download `Syntherrupter_Firmwares_v4.3.0-beta.4.zip` from
    <https://github.com/MMMZZZZ/Syntherrupter/releases/tag/v4.3.0-beta.4>.
-2. En extraire **`Syntherrupter_Nextion_NX8048P070_011.tft`** (pour un NX8048P070_011R).
-3. Le copier **seul** sur une carte microSD formatée en FAT32.
-4. Écran hors tension : insérer la carte, mettre sous tension, attendre la fin de la mise à jour affichée.
-5. Couper, retirer la carte, remettre sous tension.
+2. Extract **`Syntherrupter_Nextion_NX8048P070_011.tft`** from it (for an NX8048P070_011R).
+3. Copy it **alone** onto a FAT32 formatted microSD card.
+4. Screen powered off: insert the card, power up, wait for the end of the update shown.
+5. Power off, remove the card, power up again.
 
-Seul le NX8048P070_011R a été essayé. Les autres écrans 800 × 480 (5 ou 7 pouces) ont un fichier dans le même
-zip, mais ils n'ont pas été essayés.
+Only the NX8048P070_011R has been tested. The other 800 × 480 screens (5 or 7 inch) have a file in the same
+zip, but they have not been tested.
 
-## 4. Logiciels à installer
+## 4. Software to install
 
-- **Pilote USB CP210x** de Silicon Labs (sinon la carte n'apparaît pas comme port COM) :
+- Silicon Labs **CP210x USB driver** (otherwise the board does not show up as a COM port):
   <https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers>
-- **arduino-cli** (<https://arduino.github.io/arduino-cli/>) ou **Arduino IDE 2**, avec le core **esp32**
-  d'Espressif, **version 3.3.0**. La 4.0.0 ne compile pas le projet
-  (`'PERIPH_RMT_MODULE' was not declared` dans `src/hal/RMTOut.cpp`).
+- **arduino-cli** (<https://arduino.github.io/arduino-cli/>) or **Arduino IDE 2**, with Espressif's
+  **esp32** core, **version 3.3.0**. 4.0.0 does not compile the project
+  (`'PERIPH_RMT_MODULE' was not declared` in `src/hal/RMTOut.cpp`).
   ```
   arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
   arduino-cli core install esp32:esp32@3.3.0 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
   ```
-- **Python 3** (3.12 utilisé) pour le numéro de version, la mémoire MIDI, le logiciel PC et la simulation.
-- **Git**, pour récupérer les sources et calculer le numéro de version.
+- **Python 3** (3.12 used) for the version number, the MIDI memory, the PC program and the simulation.
+- **Git**, to get the sources and compute the version number.
 
-Aucune bibliothèque Arduino supplémentaire : tout vient du core esp32 (WiFi, Preferences, DNSServer, ESPmDNS…).
+No extra Arduino library: everything comes from the esp32 core (WiFi, Preferences, DNSServer, ESPmDNS…).
 
-## 5. Compiler
+## 5. Compiling
 
-Arduino exige que le dossier porte le nom du croquis : cloner dans un dossier **`thunderlink`**.
+Arduino requires the folder to have the sketch's name: clone into a **`thunderlink`** folder.
 
 ```
 git clone https://github.com/IntegerBlast/Thunder_Link.git thunderlink
@@ -103,82 +103,87 @@ python tools/version.py
 arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir build .
 ```
 
-- `tools/version.py` écrit `src/Version.h` (numéro affiché à l'écran, sur la page web et dans les guides).
-  À relancer avant chaque compilation ; sans lui, la version affichée se termine par `.0`.
-- `partitions.csv`, à côté du croquis, est pris automatiquement par le core esp32. Il réserve :
+- `tools/version.py` writes `src/Version.h` (number shown on the screen, on the web page and in the guides).
+  Run it again before each compilation; without it, the version shown ends with `.0`.
+- `partitions.csv`, next to the sketch, is picked up automatically by the esp32 core. It reserves:
 
-| Partition | Adresse | Taille | Contenu |
+| Partition | Address | Size | Contents |
 |---|---|---|---|
-| nvs | 0x9000 | 20 Ko | Wi-Fi (mode, box) |
-| otadata | 0xE000 | 8 Ko | Sélecteur de démarrage |
-| app0 | 0x10000 | 1,5 Mo | Programme |
-| synthcfg | 0x190000 | 64 Ko | Réglages (profils, bobines, canaux, enveloppes…) |
-| midi | 0x1A0000 | 2,375 Mo | Mémoire MIDI |
+| nvs | 0x9000 | 20 KB | Wi-Fi (mode, router) |
+| otadata | 0xE000 | 8 KB | Boot selector |
+| app0 | 0x10000 | 1.5 MB | Program |
+| synthcfg | 0x190000 | 64 KB | Settings (profiles, coils, channels, envelopes…) |
+| midi | 0x1A0000 | 2.375 MB | MIDI memory |
 
-- Avec **Arduino IDE 2** : ouvrir `thunderlink.ino`, carte « ESP32 Dev Module », taille de flash 4 Mo, puis
-  Téléverser. Lancer `python tools/version.py` avant.
+- With **Arduino IDE 2**: open `thunderlink.ino`, "ESP32 Dev Module" board, 4 MB flash size, then
+  Upload. Run `python tools/version.py` first.
 
-### Essais sans bouton d'arrêt d'urgence
+### Tests without an emergency stop button
 
-Dans ces sources l'arrêt d'urgence physique est **activé** (`#define ESTOP_FITTED 1` dans `src/Config.h`) :
-sans bouton câblé, le boîtier reste bloqué sur « E-STOP OUVERT », c'est voulu. Pour un essai sur table **sans
-aucune bobine**, `ESTOP_FITTED 0` l'ignore ; l'écran affiche alors « E-STOP DÉSACTIVÉ » en permanence.
-Remettre 1 avant de brancher une bobine.
+In these sources the physical emergency stop is **enabled** (`#define ESTOP_FITTED 1` in `src/Config.h`):
+without a wired button, the interrupter stays blocked on "E-STOP OPEN", on purpose. For a bench test **without
+any coil**, `ESTOP_FITTED 0` ignores it; the screen then shows "E-STOP DISABLED" all the time.
+Set it back to 1 before connecting a coil.
 
-## 6. Flasher la carte
+## 6. Flashing the board
 
-Fermer tout logiciel qui tient le port COM (Thunder Link, moniteur série) avant de flasher.
+Close any program holding the COM port (Thunder Link, serial monitor) before flashing.
 
-**Carte neuve, avec arduino-cli** : écrit le chargeur, la table de partitions, le sélecteur de démarrage et le
-programme.
+**New board, with arduino-cli**: writes the bootloader, the partition table, the boot selector and the
+program.
 ```
 arduino-cli upload --fqbn esp32:esp32:esp32 -p COM3 --input-dir build .
 ```
-(remplacer `COM3` par le port de la carte : `arduino-cli board list`).
+(replace `COM3` with the board's port: `arduino-cli board list`).
 
-**Avec le logiciel PC** : `ThunderLink.exe` sait mettre à jour le programme seul en gardant réglages et mémoire
-MIDI, et installer une carte neuve. Voir [`LOGICIEL_PC.md`](LOGICIEL_PC.md).
+**With the PC program**: `ThunderLink.exe` can update the program alone while keeping settings and MIDI
+memory, and install a new board. See [`PC_SOFTWARE.md`](PC_SOFTWARE.md).
 
-**À la main, avec esptool** (mise à jour du programme seul, réglages et mémoire MIDI gardés) :
+**By hand, with esptool** (update of the program alone, settings and MIDI memory kept):
 ```
 esptool --chip esp32 --port COM3 write-flash 0x10000 build/thunderlink.ino.bin
 ```
-N'écrire le programme seul que sur une carte qui a déjà **cette** table de partitions.
+Only write the program alone to a board that already has **this** partition table.
 
-## 7. Mémoire MIDI (facultatif)
+## 7. MIDI memory (optional)
 
-Le lecteur joue des fichiers `.mid` rangés dans la partition `midi` (2,375 Mo, 200 titres au plus).
-Aucun fichier MIDI n'est fourni : utilisez les vôtres.
+> **The simplest way to add songs**: copy the `.mid` files onto a FAT32 microSD card (`MIDI` folder)
+> and insert it into the interrupter's microSD module (see `SD_module_guide.pdf`). This section is only for
+> filling the internal memory.
+
+The player plays `.mid` files stored in the `midi` partition (2.375 MB, 200 titles at most).
+No MIDI file is provided in the repository: use your own (the published `ThunderLink.exe` installs 12 public domain pieces).
 
 ```
-python tools/midi_memoire.py "C:/chemin/vers/mes fichiers midi"
+python tools/midi_memoire.py "C:/path/to/my midi files"
 esptool --chip esp32 --port COM3 --baud 230400 write-flash 0x1A0000 firmware/midi_memoire.bin
 ```
 
-- Les sous-dossiers sont parcourus. Chaque fichier est relu par le code du lecteur ; les fichiers illisibles
-  ou en double sont écartés.
-- `--sans NOM.mid` écarte un fichier ; `tools/midi_ecartes.txt` liste les fichiers toujours écartés.
-- `--garder LISTE.txt` ne garde que les titres d'une liste (`firmware/midi_memoire.txt` retouchée à la main).
-- Le programme et les réglages ne sont pas touchés. Format : [`src/player/MidiPack.h`](../src/player/MidiPack.h).
+- Subfolders are scanned. Each file is read back by the player's code; unreadable
+  or duplicate files are left out.
+- `--sans NAME.mid` leaves a file out; `tools/midi_ecartes.txt` lists the files always left out.
+- `--garder LIST.txt` keeps only the titles of a list (`firmware/midi_memoire.txt` edited by hand).
+- The program and the settings are not touched. Format: [`src/player/MidiPack.h`](../src/player/MidiPack.h).
 
-Sans mémoire MIDI, le lecteur est simplement vide.
+Without MIDI memory, the player is simply empty. Files on a microSD card are added to it
+(see `SD_module_guide.pdf`).
 
-## 8. Premier démarrage
+## 8. First power-up
 
-- Tout est **désarmé** et l'ontime vaut **0**. Les réglages partent du profil « Prudent ».
-- Le bandeau en haut doit indiquer **PRÊT**. En rouge : un arrêt (voir [`UTILISATION.md`](UTILISATION.md#arrêts)).
-- Faire les essais de la page 3 de [`Guide_arret_urgence.pdf`](Guide_arret_urgence.pdf) : bouton enfoncé, fil
-  débranché, acquittement, réarmement.
-- Choisir un profil pour chaque bobine (PARAMÈTRES > BOBINES), puis contrôler les sorties à l'oscilloscope.
+- Everything is **disarmed** and the ontime is **0**. The settings start from the "Careful" profile.
+- The banner at the top must show **READY**. In red: a stop (see [`USAGE.md`](USAGE.md#stops)).
+- Do the tests of page 3 of [`Emergency_stop_guide.pdf`](Emergency_stop_guide.pdf): button pressed, wire
+  unplugged, acknowledging, re-arming.
+- Choose a profile for each coil (SETTINGS > COILS), then check the outputs with an oscilloscope.
 
-## 9. Dépannage
+## 9. Troubleshooting
 
-| Symptôme | Piste |
+| Symptom | Lead |
 |---|---|
-| Aucun port COM « Silicon Labs » | Câble USB de charge seule (essayer un câble data), autre port USB, pilote CP210x |
-| esptool : flash muette, identifiant `ff`/`ffff` | Sur une carte, la mémoire ne répondait que si **GPIO12 était à la masse** au démarrage (GPIO12 choisit la tension de la flash) : essayer un fil GPIO12 – GND |
-| Écran muet après un flash | Une fois, l'écran est resté muet jusqu'à une coupure complète de l'alimentation : essayer d'abord un reset de l'ESP32, puis couper tout |
-| « ÉCRAN PERDU » | Fils TX/RX inversés ou mal serrés, écran non alimenté, mauvais fichier d'écran |
-| « E-STOP OUVERT » au démarrage | Bouton non câblé ou enfoncé, fil coupé ; voir [Essais sans bouton](#essais-sans-bouton-darrêt-durgence) |
-| Rien reçu en DIN (compteur DIN à 0 sur la page MIDI) | Inverser les broches 4 et 5 de la prise DIN |
-| La carte redémarre en ouvrant le port COM | Un logiciel active la ligne RTS ; le logiciel PC de Thunder Link ne l'active jamais |
+| No "Silicon Labs" COM port | Charge-only USB cable (try a data cable), other USB port, CP210x driver |
+| esptool: silent flash, `ff`/`ffff` ID | On one board, the memory only answered if **GPIO12 was grounded** at boot (GPIO12 selects the flash voltage): try a GPIO12 – GND wire |
+| Screen silent after flashing | Once, the screen stayed silent until a complete power cut: first try an ESP32 reset, then cut everything |
+| "SCREEN LOST" | TX/RX wires swapped or loose, screen not powered, wrong screen file |
+| "E-STOP OPEN" at boot | Button not wired or pressed, broken wire; see [Tests without a button](#tests-without-an-emergency-stop-button) |
+| Nothing received on DIN (DIN counter at 0 on the MIDI page) | Swap pins 4 and 5 of the DIN socket |
+| The board restarts when opening the COM port | A program asserts the RTS line; Thunder Link's PC program never does |

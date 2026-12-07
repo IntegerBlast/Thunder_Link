@@ -190,7 +190,7 @@ int main()
     printf("Demarrage, menu\n");
     run(3000000);
     CHECK(ui.screen.ready(), "ecran");
-    CHECK(scr.has("TRANSIENT") && scr.has("URGENCE") && scr.has("\"6\"") && scr.has(SIGNATURE_TEXT) && scr.has("Thunder Link " FW_BASE "."), "dessin incomplet");
+    CHECK(scr.has("TRANSIENT") && scr.has("EMERGENCY") && scr.has("\"6\"") && scr.has(SIGNATURE_TEXT) && scr.has("Thunder Link " FW_BASE "."), "dessin incomplet");
     CHECK(ESTOP_FITTED || scr.has("E-STOP D"), "avertissement E-stop absent");
     size_t n = scr.log.size();
     run(1000000);
@@ -311,25 +311,25 @@ int main()
 
     printf("Page Bobines, retour\n");
     goMenu(2); run(500000);
-    CHECK(ui.currentPage() == UI::COILS && scr.has("OFFTIME") && scr.has("Bobine 6"), "table");
+    CHECK(ui.currentPage() == UI::COILS && scr.has("OFFTIME") && scr.has("Coil 6"), "table");
     // Alerte « Desarmer toutes les bobines » : la toucher desarme tout.
     { uint32_t before = Safety::tripCauses(); if (before) { Safety::acknowledge(); run(300000); }
       goHome(); holdArm(0); holdArm(2); goMenu(2); run(800000);
       CHECK(Safety::armedMask() == 5, "armees %x", Safety::armedMask());
       tap(UI::coilCountRect()); run(300000);
-      CHECK(strstr(ui.message(), "Désarmer") && strstr(ui.message(), "TOUCHER ICI"), "alerte : %s", ui.message());
+      CHECK(strstr(ui.message(), "Disarm") && strstr(ui.message(), "TAP HERE"), "alerte : %s", ui.message());
       run(3000000); CHECK(ui.message()[0], "alerte encore la apres 3 s");
       tap(UI::ackRect()); run(300000);
-      CHECK(!Safety::armedMask() && !strcmp(ui.message(), "Bobines désarmées"), "desarme par l'alerte (%x, %s)", Safety::armedMask(), ui.message());
+      CHECK(!Safety::armedMask() && !strcmp(ui.message(), "Coils disarmed"), "desarme par l'alerte (%x, %s)", Safety::armedMask(), ui.message());
       tap(UI::ackRect()); run(300000); CHECK(!Safety::armedMask(), "");
       if (before) Safety::trip(before); run(300000); }
     // 4 ou 6 bobines : deux appuis, bobines desarmees ; 5 et 6 ne s'arment plus, ni a l'ecran ni ailleurs.
     { uint32_t before = Safety::tripCauses(); if (before) { Safety::acknowledge(); run(300000); }
-      CHECK(scr.has("BOBINES EN SERVICE : 6") && UI::coilsShown() == 6, "bouton 6");
+      CHECK(scr.has("COILS IN USE: 6") && UI::coilsShown() == 6, "bouton 6");
       tap(UI::coilCountRect()); run(300000);
       CHECK(UI::coilsShown() == 6, "un seul appui : rien");
       tap(UI::coilCountRect()); run(1200000);
-      CHECK(UI::coilsShown() == 4 && Settings::coilCount() == 4 && scr.has("BOBINES EN SERVICE : 4"), "4 bobines");
+      CHECK(UI::coilsShown() == 4 && Settings::coilCount() == 4 && scr.has("COILS IN USE: 4"), "4 bobines");
       CHECK(Safety::arm(4) == Safety::ArmResult::UNUSED && Safety::arm(5) == Safety::ArmResult::UNUSED && !Safety::armedMask(), "5 et 6 hors service");
       UI::Rect h3 = UI::homeCoilRect(3);
       CHECK(h3.x + h3.w <= 658 && h3.w > 140, "4 bobines sur toute la largeur %d %d", h3.x, h3.w);
@@ -347,37 +347,37 @@ int main()
       if (before) Safety::trip(before); run(300000); }
     // Nommer une bobine : toucher son nom, taper, valider. Vide : nom par defaut.
     tap(UI::coilNameRect(2)); run(800000);
-    CHECK(ui.currentPage() == UI::KEYS && scr.has("NOM DE LA BOBINE") && scr.has("Bobine 3"), "clavier du nom");
+    CHECK(ui.currentPage() == UI::KEYS && scr.has("COIL NAME") && scr.has("Coil 3"), "clavier du nom");
     tap(UI::eraseRect()); for (int k = 0; k < 10; k++) tap(UI::eraseRect());
     type("TOUR", false); tap(UI::okRect()); run(800000);
     CHECK(ui.currentPage() == UI::COILS && !strcmp(Settings::coilName(2), "TOUR") && scr.has("\"TOUR\""), "nommee : %s", Settings::coilName(2));
     { WebState w; run(1000000); WebBridge::getState(w); CHECK(!strcmp(w.coil[2].profile, "TOUR"), "nom sur le web : %s", w.coil[2].profile); }
     tap(UI::coilNameRect(2)); run(600000); for (int k = 0; k < 10; k++) tap(UI::eraseRect());
     tap(UI::okRect()); run(800000);
-    CHECK(ui.currentPage() == UI::COILS && !strcmp(Settings::coilName(2), "Bobine 3"), "vide : nom par defaut");
+    CHECK(ui.currentPage() == UI::COILS && !strcmp(Settings::coilName(2), "Coil 3"), "vide : nom par defaut");
     tap(UI::coilNameRect(1)); run(600000); tap(UI::backRect()); run(600000);
-    CHECK(ui.currentPage() == UI::COILS && !strcmp(Settings::coilName(1), "Bobine 2"), "annuler");
+    CHECK(ui.currentPage() == UI::COILS && !strcmp(Settings::coilName(1), "Coil 2"), "annuler");
     // Sortie cablee : colonne SORTIE, choix ; sortie deja prise : les deux bobines echangent.
-    { CHECK(scr.has("SORTIE"), "colonne sortie");
+    { CHECK(scr.has("OUTPUT"), "colonne sortie");
       tap(UI::coilOutRect(1)); run(900000);
-      CHECK(ui.currentPage() == UI::OUTPICK && scr.has("SORTIE : Bobine 2") && scr.has("GPIO23"), "page sortie");
+      CHECK(ui.currentPage() == UI::OUTPICK && scr.has("OUTPUT: Coil 2") && scr.has("GPIO23"), "page sortie");
       tap(UI::outPickRect(4)); run(900000);
       CHECK(ui.currentPage() == UI::COILS && Safety::outputOf(1) == 4 && Safety::outputOf(4) == 1 && Settings::output(1) == 4 && Settings::output(4) == 1, "bobine 2 sur la sortie 5, echange");
-      CHECK(routedPin[1] == PIN_OUTPUTS[4] && routedPin[4] == PIN_OUTPUTS[1] && strstr(ui.message(), "sortie 5"), "broches : %d %d (%s)", routedPin[1], routedPin[4], ui.message());
+      CHECK(routedPin[1] == PIN_OUTPUTS[4] && routedPin[4] == PIN_OUTPUTS[1] && strstr(ui.message(), "output 5"), "broches : %d %d (%s)", routedPin[1], routedPin[4], ui.message());
       tap(UI::coilOutRect(1)); run(900000); tap(UI::outPickRect(1)); run(900000);
       CHECK(Safety::outputOf(1) == 1 && Safety::outputOf(4) == 4 && Settings::output(1) == 1 && routedPin[1] == PIN_OUTPUTS[1], "retour"); }
     // La rangee de bobines n'existe pas ici : un appui long n'y arme rien.
     uint32_t armedBefore = Safety::armedMask();
     holdArm(0);
     CHECK(Safety::armedMask() == armedBefore, "arme par une zone invisible");
-    CHECK(ui.currentPage() == UI::KEYS && scr.has("NOM DE LA BOBINE"), "le debut de la ligne ouvre le nom");
+    CHECK(ui.currentPage() == UI::KEYS && scr.has("COIL NAME"), "le debut de la ligne ouvre le nom");
     tap(UI::backRect()); run(500000);
     CHECK(ui.currentPage() == UI::COILS, "retour du choix");
     tap(UI::backRect()); run(500000);
-    CHECK(ui.currentPage() == UI::SETUP && scr.has("PROFILS") && scr.has("WI-FI"), "retour : PARAMETRES");
+    CHECK(ui.currentPage() == UI::SETUP && scr.has("PROFILES") && scr.has("WI-FI"), "retour : PARAMETRES");
     // Aide : cablage et manuel, pages qui tiennent a l'ecran.
     { uint32_t cb = ui.screen.clipped, ov = ui.screen.overflow;
-      CHECK(scr.has("CÂBLAGE") || scr.has("CÂBLAGE") || UI::docCount(0) == 6, "");
+      CHECK(scr.has("WIRING") || scr.has("WIRING") || UI::docCount(0) == 6, "");
       for (int kind = 0; kind < 2; kind++)
       { tap(UI::setupRect(4 + kind)); run(1500000);
         CHECK(ui.currentPage() == UI::DOC && ui.docKind() == kind && ui.docSheet() == 0, "aide %d", kind);
@@ -388,14 +388,14 @@ int main()
         tap(UI::backRect()); run(800000); CHECK(ui.currentPage() == UI::SETUP, "retour"); }
       for (int pg = 0; pg < UI::docCount(1); pg++) CHECK(UI::manualLines(pg) <= UI::DOC_LINES, "manuel page %d : %d lignes", pg + 1, UI::manualLines(pg));
       CHECK(ui.screen.clipped == cb && ui.screen.overflow == ov, "aide : %u textes coupes, %u perdus", ui.screen.clipped - cb, ui.screen.overflow - ov);
-      CHECK(scr.has("GPIO34") && scr.has("GPIO17 (TX)") && scr.has("Lecteur"), "contenu"); }
+      CHECK(scr.has("GPIO34") && scr.has("GPIO17 (TX)") && scr.has("Player"), "contenu"); }
     // Couleurs : palettes, effet immediat, enregistree seule ; la bobine armee reste verte.
-    CHECK(scr.has("COULEURS"), "bouton couleurs");
+    CHECK(scr.has("COLORS"), "bouton couleurs");
     tap(UI::setupRect(3)); run(1500000);
-    CHECK(ui.currentPage() == UI::THEME && scr.has("RADIOACTIF") && scr.has("AMBRE") && UI::themeCount() >= 5 && ui.themeIndex() == 0, "page couleurs");
+    CHECK(ui.currentPage() == UI::THEME && scr.has("RADIOACTIVE") && scr.has("AMBER") && UI::themeCount() >= 5 && ui.themeIndex() == 0, "page couleurs");
     { size_t k0 = scr.log.size();
       tap(UI::themeRect(2)); run(600000);
-      bool redrawn = false; for (size_t k = k0; k < scr.log.size(); k++) redrawn |= scr.log[k].find("ACIER") != std::string::npos;
+      bool redrawn = false; for (size_t k = k0; k < scr.log.size(); k++) redrawn |= scr.log[k].find("STEEL") != std::string::npos;
       CHECK(ui.themeIndex() == 2 && redrawn, "palette choisie, page redessinee");
       CHECK(Settings::theme() == 0, "pas encore ecrite"); run(1500000);
       CHECK(Settings::theme() == 2, "enregistree seule %u", Settings::theme()); }
@@ -411,9 +411,9 @@ int main()
     CHECK(ui.themeIndex() == 0 && Settings::theme() == 0, "retour a RADIOACTIF");
     tap(UI::backRect()); run(500000);
     tap(UI::backRect()); run(500000);
-    CHECK(ui.currentPage() == UI::MENU && scr.has("PARAM") && scr.has("/6\""), "retour");
+    CHECK(ui.currentPage() == UI::MENU && scr.has("SETTINGS") && scr.has("/6\""), "retour");
     { bool r0 = Engine::isRunning();
-      tap(UI::homeRect(4)); run(300000); CHECK(Safety::tripCauses() ? !Engine::isRunning() && scr.has("ACQUITTER") : Engine::isRunning() != r0, "tuile ETAT : marche / arret %d %d trip %x %s", r0, Engine::isRunning(), Safety::tripCauses(), "");
+      tap(UI::homeRect(4)); run(300000); CHECK(Safety::tripCauses() ? !Engine::isRunning() && scr.has("ACKNOWLEDGE") : Engine::isRunning() != r0, "tuile ETAT : marche / arret %d %d trip %x %s", r0, Engine::isRunning(), Safety::tripCauses(), "");
       tap(UI::homeRect(4)); run(300000); CHECK((Safety::tripCauses() ? !Engine::isRunning() : Engine::isRunning() == r0) && ui.currentPage() == UI::MENU, "tuile ETAT : retour"); }
     // Tuile ETAT : une jauge qui bouge ne redessine pas le reste de la tuile (pas de clignotement).
     { uint32_t before = Safety::tripCauses(); if (before) { Safety::acknowledge(); run(300000); }
@@ -424,14 +424,14 @@ int main()
       Safety::disarm(4); run(300000);
       if (before) Safety::trip(before); run(300000); }
     // Tuile ARRET D'URGENCE : coupe, desarme, exige l'acquit.
-    { CHECK(scr.has("D'URGENCE"), "tuile arret d'urgence");
+    { CHECK(scr.has("EMERGENCY"), "tuile arret d'urgence");
       uint32_t before = Safety::tripCauses(); if (before) { Safety::acknowledge(); run(300000); }
       holdArm(2); tapRun(); run(300000);
       CHECK(Safety::isArmed(2) && Engine::isRunning(), "pret");
       tap(UI::homeRect(5)); run(100000);
       CHECK(!Engine::isRunning() && !Safety::armedMask() && (Safety::tripCauses() & Safety::SCREEN_STOP), "arret d'urgence tactile %x", Safety::tripCauses());
       tapRun(); run(200000); CHECK(!Engine::isRunning(), "relance refusee avant acquit");
-      run(600000); CHECK(scr.has("ARRÊT ÉCRAN") || scr.has("ACQUITTER"), "message");
+      run(600000); CHECK(scr.has("SCREEN STOP") || scr.has("ACKNOWLEDGE"), "message");
       Safety::acknowledge(); run(300000);
       if (before) Safety::trip(before); run(300000); // etat d'avant pour la suite
     }
@@ -546,7 +546,7 @@ int main()
     uint32_t others2 = 0;
     for (uint32_t c = 0; c < COIL_COUNT; c++) if (c != 3) others2 += Output::all[c].limits().maxOntimeUS;
     CHECK(others == others2, "une autre bobine a change");
-    CHECK(Settings::count() == nb + 1 && !strcmp(Settings::profile(Settings::active(3)).name, "Bobine 4"), "%s", Settings::profile(Settings::active(3)).name);
+    CHECK(Settings::count() == nb + 1 && !strcmp(Settings::profile(Settings::active(3)).name, "Coil 4"), "%s", Settings::profile(Settings::active(3)).name);
     tap(row); run(800000); setField(2, "44", true); tap(UI::saveRect()); run(800000);
     CHECK(Settings::count() == nb + 1 && Output::all[3].limits().maxOntimeUS == 44, "profil propre recree");
     CHECK(Settings::init() && Output::all[3].limits().maxOntimeUS == 44, "relecture");
@@ -638,23 +638,23 @@ int main()
 
     printf("Pages MIDI\n");
     tap(UI::backRect()); run(600000); goMenu(1); run(1200000);
-    CHECK(ui.currentPage() == UI::MIDI && scr.has("CANAUX") && scr.has("USB"), "page");
+    CHECK(ui.currentPage() == UI::MIDI && scr.has("CHANNELS") && scr.has("USB"), "page");
     { UI::Rect r = UI::midiTrackRect(); scr.touch(r.x + r.w, cy(r), true); run(200000); scr.touch(r.x + r.w, cy(r), false); run(100000); }
     CHECK(ui.noteOntime() == 100 && scr.has("100 %"), "%u", ui.noteOntime());
     tap(UI::Rect{560, 70, 64, 42}); tap(UI::Rect{620, 70, 38, 42}); CHECK(ui.noteOntime() == 100, "plus de - / + sur la page MIDI");
     { UI::Rect r = UI::midiTrackRect(); tap(UI::Rect{r.x + r.w / 2 - 1, r.y, 2, r.h}); CHECK(ui.noteOntime() >= 48 && ui.noteOntime() <= 52, "curseur %u", ui.noteOntime());
       scr.touch(r.x + r.w, cy(r), true); run(200000); scr.touch(r.x + r.w, cy(r), false); run(100000); CHECK(ui.noteOntime() == 100, ""); }
-    CHECK(!strcmp(ui.hint(), "AUCUN MIDI REÇU"), "%s", ui.hint());
-    for (int b : {0xb0, 1, 0}) Engine::midiByte(Engine::USB, (uint8_t) b, simUS); run(400000); CHECK(!strcmp(ui.hint(), "MIDI REÇU, AUCUNE NOTE"), "%s", ui.hint());
+    CHECK(!strcmp(ui.hint(), "NO MIDI RECEIVED"), "%s", ui.hint());
+    for (int b : {0xb0, 1, 0}) Engine::midiByte(Engine::USB, (uint8_t) b, simUS); run(400000); CHECK(!strcmp(ui.hint(), "MIDI RECEIVED, NO NOTES"), "%s", ui.hint());
     for (int b : {0x90, 60, 100, 0x80, 60, 0}) Engine::midiByte(Engine::USB, (uint8_t) b, simUS); run(400000); CHECK(strstr(ui.hint(), "TRIANGLE"), "%s", ui.hint());
-    tapRun(); run(300000); CHECK(strstr(ui.hint(), "ARMER"), "%s", ui.hint()); tapRun(); run(200000);
+    tapRun(); run(300000); CHECK(strstr(ui.hint(), "ARM A"), "%s", ui.hint()); tapRun(); run(200000);
     tap(UI::gearRect()); run(1200000); CHECK(ui.currentPage() == UI::ENVS && scr.has("STACCATO") && scr.has("AUTO"), "bouton ENVELOPPES : directement la liste");
-    tap(UI::envCellRect(1)); run(900000); CHECK(ui.currentPage() == UI::ENVEDIT && scr.has("UTILISER"), "fiche PIANO");
+    tap(UI::envCellRect(1)); run(900000); CHECK(ui.currentPage() == UI::ENVEDIT && scr.has("USE"), "fiche PIANO");
     tap(UI::envActionRect()); run(600000);
-    CHECK(ui.midi().envMode == 2 && scr.has("EN SERVICE") && strstr(ui.message(), "PIANO"), "instrument PIANO %u", ui.midi().envMode);
+    CHECK(ui.midi().envMode == 2 && scr.has("IN USE") && strstr(ui.message(), "PIANO"), "instrument PIANO %u", ui.midi().envMode);
     tap(UI::envActionRect()); run(600000); CHECK(ui.midi().envMode == 0, "retoucher : AUTO");
     tap(UI::envActionRect()); run(600000); CHECK(ui.midi().envMode == 2, "PIANO");
-    tap(UI::backRect()); run(900000); CHECK(ui.currentPage() == UI::ENVS && scr.has("EN SERVICE"), "liste : EN SERVICE");
+    tap(UI::backRect()); run(900000); CHECK(ui.currentPage() == UI::ENVS && scr.has("IN USE"), "liste : EN SERVICE");
     tap(UI::autoRect()); run(600000); CHECK(ui.midi().envMode == 0, "bouton AUTO");
     tap(UI::envCellRect(1)); run(900000); tap(UI::envActionRect()); run(600000); CHECK(ui.midi().envMode == 2, "");
     tap(UI::backRect()); run(900000); tap(UI::backRect()); run(900000); CHECK(ui.currentPage() == UI::MIDI, "retour : MIDI");
@@ -671,22 +671,22 @@ int main()
     tap(UI::gearRect()); run(900000);
     CHECK(ui.currentPage() == UI::ENVS && scr.has("STACCATO"), "enveloppes");
     tap(UI::envCellRect(1)); run(800000); CHECK(ui.currentPage() == UI::ENVEDIT, "fiche");
-    CHECK(scr.has("PIANO (SYST") && scr.has("AMOUNT") && scr.has("RELEASE") && scr.has("LECTURE SEULE") && scr.has("EN SERVICE"), "enveloppe systeme");
+    CHECK(scr.has("PIANO (SYST") && scr.has("AMOUNT") && scr.has("RELEASE") && scr.has("READ ONLY") && scr.has("IN USE"), "enveloppe systeme");
     MidiConfig sysEnv = ui.midi();
     // Fader : la valeur suit le doigt (position absolue sur le rail).
     auto fader = [&](int k, int y) { UI::Rect r = UI::knobRect(k); int x = r.x + r.w / 2;
         scr.touch(x, 300, true); run(200000); scr.fx = Screen::sx(x); scr.fy = y; run(400000); scr.touch(x, y, false); run(300000); };
     tap(UI::knobValueRect(2)); run(600000); fader(3, UI::FADER_BOTTOM + 20);
-    CHECK(ui.currentPage() == UI::ENVEDIT && !memcmp(&sysEnv, &ui.midi(), sizeof(sysEnv)) && strstr(ui.message(), "Lecture seule"), "lecture seule : %s", ui.message());
+    CHECK(ui.currentPage() == UI::ENVEDIT && !memcmp(&sysEnv, &ui.midi(), sizeof(sysEnv)) && strstr(ui.message(), "Read only"), "lecture seule : %s", ui.message());
     // NOUVELLE ENVELOPPE : faders, bobines cochees (en direct), ENREGISTRER -> PERSO n ;
     // fiche PERSO : bobines (ajouter / retirer), SUPPRIMER avec confirmation.
-    { tap(UI::backRect()); run(800000); CHECK(ui.currentPage() == UI::ENVS && scr.has("NOUVELLE ENVELOPPE"), "bouton nouvelle enveloppe");
+    { tap(UI::backRect()); run(800000); CHECK(ui.currentPage() == UI::ENVS && scr.has("NEW ENVELOPE"), "bouton nouvelle enveloppe");
       const Envelope svc = ui.midi().env[ui.midi().envMode ? ui.midi().envMode - 1 : 0];
       tap(UI::newEnvRect()); run(1500000);
-      CHECK(ui.currentPage() == UI::ENVNEW && scr.has("NOUVELLE ENVELOPPE") && scr.has("ENREGISTRER") && scr.has("Bobine 1") && !memcmp(&ui.newEnv(), &svc, sizeof(svc)) && !ui.newAssign(), "page nouvelle enveloppe, partie de l'enveloppe en service");
+      CHECK(ui.currentPage() == UI::ENVNEW && scr.has("NEW ENVELOPE") && scr.has("SAVE") && scr.has("Coil 1") && !memcmp(&ui.newEnv(), &svc, sizeof(svc)) && !ui.newAssign(), "page nouvelle enveloppe, partie de l'enveloppe en service");
       fader(3, UI::FADER_BOTTOM + 20); CHECK(ui.newEnv().sustainPct == 0 && ui.envLib().used == 0, "fader");
       tap(UI::envCoilRect(1)); run(600000);
-      CHECK(ui.newAssign() == 2 && ui.coilEnvelope(1).sustainPct == 0 && !memcmp(&ui.coilEnvelope(0), &svc, sizeof(svc)) && strstr(ui.message(), "joue la nouvelle"), "bobine 2 cochee : en direct");
+      CHECK(ui.newAssign() == 2 && ui.coilEnvelope(1).sustainPct == 0 && !memcmp(&ui.coilEnvelope(0), &svc, sizeof(svc)) && strstr(ui.message(), "plays the new"), "bobine 2 cochee : en direct");
       fader(0, (UI::FADER_TOP + UI::FADER_BOTTOM) / 2);
       CHECK(ui.newEnv().amountPct() >= 45 && ui.newEnv().amountPct() <= 55 && ui.coilEnvelope(1).amountPct() == ui.newEnv().amountPct(), "amount au milieu : %u", ui.newEnv().amountPct());
       fader(4, UI::FADER_TOP - 30); CHECK(ui.newEnv().releaseMS == Envelope::MAX_RELEASE, "release au maximum %u", ui.newEnv().releaseMS);
@@ -703,7 +703,7 @@ int main()
       tap(UI::knobValueRect(2)); run(800000); type("1234", true); tap(UI::okRect()); run(600000);
       CHECK(!memcmp(&sysEnv, &ui.midi(), sizeof(sysEnv)), "enveloppes systeme inchangees");
       tap(UI::envActionRect()); run(900000);
-      CHECK(ui.currentPage() == UI::ENVS && ui.envLib().used == 1 && ui.envLib().use[1] == 1 && ui.envLib().user[0].decayMS == 1234 && !ui.newAssign() && ui.coilEnvelope(1).decayMS == 1234 && strstr(ui.message(), "PERSO 1 cr"), "ENREGISTRER : PERSO 1 pour la bobine 2 (%s)", ui.message());
+      CHECK(ui.currentPage() == UI::ENVS && ui.envLib().used == 1 && ui.envLib().use[1] == 1 && ui.envLib().user[0].decayMS == 1234 && !ui.newAssign() && ui.coilEnvelope(1).decayMS == 1234 && strstr(ui.message(), "USER 1 cr"), "ENREGISTRER : PERSO 1 pour la bobine 2 (%s)", ui.message());
       // Quitter sans enregistrer : la bobine cochee reprend son enveloppe.
       tap(UI::newEnvRect()); run(900000); tap(UI::envCoilRect(2)); run(300000); fader(3, UI::FADER_TOP - 20);
       CHECK(ui.coilEnvelope(2).sustainPct == 100, "bobine 3 en direct");
@@ -711,26 +711,26 @@ int main()
       CHECK(ui.currentPage() == UI::ENVS && ui.envLib().used == 1 && !memcmp(&ui.coilEnvelope(2), &svc, sizeof(svc)) && ui.coilEnvelope(1).decayMS == 1234, "abandon : rien d'enregistre, bobine 3 reprend la sienne");
       // Sans bobine cochee : juste dans la liste.
       tap(UI::newEnvRect()); run(900000); fader(3, UI::FADER_TOP - 20); tap(UI::envActionRect()); run(900000);
-      CHECK(ui.envLib().used == 3 && !ui.envLib().use[2] && strstr(ui.message(), "PERSO 2 cr"), "PERSO 2 sans bobine (%s)", ui.message());
+      CHECK(ui.envLib().used == 3 && !ui.envLib().use[2] && strstr(ui.message(), "USER 2 cr"), "USER 2 sans bobine (%s)", ui.message());
       for (int j = 0; j < 4; j++) { tap(UI::newEnvRect()); run(600000); fader(4, UI::FADER_TOP + 10 * j); tap(UI::envActionRect()); run(600000); }
       CHECK(ui.envLib().used == 63, "6 PERSO %x", ui.envLib().used);
       tap(UI::newEnvRect()); run(600000);
-      CHECK(ui.currentPage() == UI::ENVS && strstr(ui.message(), "en supprimer une"), "liste pleine : %s", ui.message());
+      CHECK(ui.currentPage() == UI::ENVS && strstr(ui.message(), "delete one"), "liste pleine : %s", ui.message());
       CHECK(Settings::saveCoilName(1, "Tesla Gauche") == Settings::Result::OK, "nom de bobine");
       // Fiche PERSO 2 : bobines par leur nom, ajouter / retirer.
       tap(UI::envCellRect(7)); run(1200000);
-      CHECK(ui.currentPage() == UI::ENVEDIT && scr.has("PERSO 2") && scr.has("SUPPRIMER") && scr.has("Tesla"), "fiche PERSO 2");
+      CHECK(ui.currentPage() == UI::ENVEDIT && scr.has("USER 2") && scr.has("DELETE") && scr.has("Tesla"), "fiche PERSO 2");
       tap(UI::envCoilRect(3)); run(600000); CHECK(ui.envLib().use[3] == 2, "bobine 4 -> PERSO 2");
-      tap(UI::envCoilRect(3)); run(600000); CHECK(ui.envLib().use[3] == 0 && strstr(ui.message(), "enveloppe syst"), "bobine 4 retiree");
+      tap(UI::envCoilRect(3)); run(600000); CHECK(ui.envLib().use[3] == 0 && strstr(ui.message(), "system envelope"), "bobine 4 retiree");
       tap(UI::backRect()); run(1200000);
-      CHECK(ui.currentPage() == UI::ENVS && scr.has("PERSO 6") && scr.has("Tesla Gauche") && !scr.has(" B2"), "liste : PERSO et noms des bobines");
+      CHECK(ui.currentPage() == UI::ENVS && scr.has("USER 6") && scr.has("Tesla Gauche") && !scr.has(" B2"), "liste : PERSO et noms des bobines");
       // Supprimer : confirmation (deux appuis).
       tap(UI::envCellRect(7)); run(900000);
-      tap(UI::envActionRect()); run(300000); CHECK(ui.envLib().used == 63 && strstr(ui.message(), "Toucher encore"), "confirmation demandee");
-      tap(UI::envActionRect()); run(900000); CHECK(ui.envLib().used == 61 && ui.currentPage() == UI::ENVS, "PERSO 2 supprimee");
+      tap(UI::envActionRect()); run(300000); CHECK(ui.envLib().used == 63 && strstr(ui.message(), "Tap again"), "confirmation demandee");
+      tap(UI::envActionRect()); run(900000); CHECK(ui.envLib().used == 61 && ui.currentPage() == UI::ENVS, "USER 2 supprimee");
       for (int j = 2; j < 6; j++) { tap(UI::envCellRect(6 + j)); run(600000); tap(UI::envActionRect()); run(200000); tap(UI::envActionRect()); run(600000); }
-      CHECK(ui.envLib().used == 1, "PERSO 3 a 6 supprimees %x", ui.envLib().used);
-      tap(UI::envCellRect(6)); run(900000); CHECK(scr.has("Tesla") && ui.envLib().use[1] == 1, "PERSO 1 : Tesla Gauche");
+      CHECK(ui.envLib().used == 1, "USER 3 a 6 supprimees %x", ui.envLib().used);
+      tap(UI::envCellRect(6)); run(900000); CHECK(scr.has("Tesla") && ui.envLib().use[1] == 1, "USER 1 : Tesla Gauche");
       CHECK(Settings::saveCoilName(1, "") == Settings::Result::OK, "nom par defaut");
       tap(UI::backRect()); run(800000);
       tap(UI::envCellRect(9)); run(600000); CHECK(ui.currentPage() == UI::ENVS, "case vide : rien");
@@ -762,7 +762,7 @@ int main()
     CHECK(!Safety::isArmed(1) && (Engine::coilNotes(1) & 255) == 69 && (ui.notesShown(1) & 255) == 69 && ch[1].pin.empty(), "notes bobine desarmee %x %x", Engine::coilNotes(1), ui.notesShown(1));
     { char want[24]; snprintf(want, sizeof(want), "%u µs", ui.noteOntime() * Output::all[0].limits().maxOntimeUS / 100);
       CHECK(scr.has(want), "ontime de la bobine armee : %s", want); }
-    CHECK(!strcmp(ui.hint(), "EN JEU"), "%s", ui.hint());
+    CHECK(!strcmp(ui.hint(), "PLAYING"), "%s", ui.hint());
     CHECK(Engine::coilHz(0) == 440 && scr.has("\"440 Hz\""), "frequence en cours %u", Engine::coilHz(0));
     { char nn[24]; UI::noteNames(60 | 64 << 8 | 0x80 << 16, nn, sizeof(nn)); CHECK(!strcmp(nn, "C4 E4 *"), "%s", nn); }
     for (int b : {0x90, 70, 127, 0x90, 73, 127}) Engine::midiByte(Engine::USB, (uint8_t) b, simUS);
@@ -785,7 +785,7 @@ int main()
     printf("Wi-Fi : page, refus bobine armee\n");
     tap(UI::backRect()); run(600000); goMenu(4); run(900000);
     CHECK(ui.currentPage() == UI::WIFI && scr.has("THUNDER-LINK") && scr.has("WWWWMMMM2345"), "page");
-    tap(UI::wifiRect()); run(300000); CHECK(netOn == 1 && scr.has("ACTIF"), "activer");
+    tap(UI::wifiRect()); run(300000); CHECK(netOn == 1 && scr.has("ACTIVE"), "activer");
     tap(UI::wifiRect()); run(300000); CHECK(netOff == 1, "couper");
     tap(UI::codeRect()); CHECK(netNew == 1, "code");
     uint32_t clipBefore = ui.screen.clipped;
@@ -802,7 +802,7 @@ int main()
     tap(UI::shiftRect()); run(900000); CHECK(ui.keyLayer() == UI::SYMBOLS, "symboles");
     tap(UI::keyRect(false, 0, 1)); tap(UI::keyRect(false, 2, 3)); tap(UI::keyRect(false, 3, 1)); tap(UI::keyRect(false, 3, 5));
     tap(UI::shiftRect()); run(900000); CHECK(ui.keyLayer() == UI::UPPER, "majuscules"); tap(UI::keyRect(false, 1, 1)); tap(UI::spaceRect());
-    CHECK(!strcmp(ui.keyed(), "aaaaaaa\"\\~Z "), "%s", ui.keyed());
+    CHECK(!strcmp(ui.keyed(), "qqqqqqq\"\\~W "), "%s", ui.keyed());
     for (int k2 = 0; k2 < 70; k2++) tap(UI::keyRect(false, 0, 0));
     CHECK(strlen(ui.keyed()) == UI::WIFI_MAX, "%zu", strlen(ui.keyed()));
     for (int k2 = 0; k2 < 40; k2++) tap(UI::eraseRect());
@@ -810,7 +810,7 @@ int main()
     tap(UI::okRect()); run(900000);
     CHECK(ui.currentPage() == UI::WIFI && netBox == 1 && !strcmp(fakeBox, "Livebox-1234") && !strcmp(fakePass, typed), "%s %s", fakeBox, fakePass);
     CHECK(!ui.keyed()[0], "code reste en memoire");
-    tap(UI::wifiRect()); run(600000); CHECK(scr.has("192.168.100.200") && scr.has("PC FIXE"), "adresse");
+    tap(UI::wifiRect()); run(600000); CHECK(scr.has("192.168.100.200") && scr.has("DESKTOP PC"), "adresse");
     tap(UI::wifiRect()); run(300000); tap(UI::modeRect()); run(300000); CHECK(fakeMode == Net::AP, "retour telephone"); tap(UI::modeRect()); run(300000); CHECK(fakeMode == Net::BOX, "box");
     // Annuler efface la saisie
     tap(UI::boxRect()); run(900000); tap(UI::listRect(1)); run(900000); tap(UI::keyRect(false, 1, 0)); tap(UI::backRect()); run(600000);
@@ -842,7 +842,7 @@ int main()
       for (int k2 = 0; k2 < 40; k2++) { WebCommand c = {WebCommand::NOTE, -1, 0, 1}; WebBridge::post(c); }
       run(50000);
       WebState w; WebBridge::getState(w); run(300000); WebBridge::getState(w);
-      CHECK(w.armed == armedNow && w.coil[3].maxOntime == 44 && !strcmp(w.coil[3].profile, "Bobine 4"), "etat publie"); }
+      CHECK(w.armed == armedNow && w.coil[3].maxOntime == 44 && !strcmp(w.coil[3].profile, "Coil 4"), "etat publie"); }
     for (uint32_t c = 0; c < COIL_COUNT; c++) Safety::disarm(c);
     run(100000); tap(UI::backRect()); run(600000); goMenu(3); run(800000);
 
@@ -873,8 +873,8 @@ int main()
         // Toucher un titre : lance le mode MIDI et lit ce titre.
         tap(UI::listRect(4)); run(900000);
         CHECK(plPlay == 1 && fakeCur == 4 && Engine::isRunning(Engine::MIDI), "lecture %d %d", plPlay, fakeCur);
-        CHECK(scr.has("LECTURE") && scr.has("1:15 / 62:05"), "etat");
-        CHECK(scr.has("LECTURE : a.midi") && scr.has(SIGNATURE_TEXT) && scr.has("Thunder Link " FW_BASE "."), "titre dans la barre d'etat");
+        CHECK(scr.has("PLAYING") && scr.has("1:15 / 62:05"), "etat");
+        CHECK(scr.has("PLAYING: a.midi") && scr.has(SIGNATURE_TEXT) && scr.has("Thunder Link " FW_BASE "."), "titre dans la barre d'etat");
         // Barre de progression : toucher = aller a ; glisser = suivre le doigt, saut au relachement.
         { UI::Rect b = UI::progRect(); plSeek = -1;
           tap(b); run(200000);
@@ -1012,7 +1012,7 @@ int main()
           tap(UI::listRect(4)); run(600000);
           plPlay = sv[0]; plPause = sv[1]; plResume = sv[2]; plStop = sv[3]; }
         tap(UI::playRect()); run(600000); CHECK(plPause == 1 && fakePlay == Player::PAUSED, "pause");
-        CHECK(scr.has("PAUSE : a.midi"), "pause dans la barre d'etat");
+        CHECK(scr.has("PAUSED: a.midi"), "pause dans la barre d'etat");
         Engine::stop();
         tap(UI::playRect()); run(600000); CHECK(plResume == 1 && fakePlay == Player::PLAYING && Engine::isRunning(Engine::MIDI), "reprise");
         tap(UI::endRect()); run(600000); CHECK(plStop == 1 && fakePlay == Player::IDLE && scr.has("0:00 / 0:00"), "arret %d %d", plStop, fakePlay);
@@ -1025,8 +1025,8 @@ int main()
         CHECK(plPlay == before && !Engine::isRunning(), "lecture malgre un arret");
         run(3000000); tap(UI::ackRect()); run(300000);
         // Pas de carte : CHERCHER relance la recherche.
-        fakeCard = Player::NO_CARD; fakeProblem = "Pas de carte SD"; run(900000);
-        CHECK(scr.has("Pas de carte SD") && scr.has("CHERCHER"), "sans carte");
+        fakeCard = Player::NO_CARD; fakeProblem = "No SD card"; run(900000);
+        CHECK(scr.has("No SD card") && scr.has("SEARCH"), "sans carte");
         tap(UI::listRect(0)); run(300000); CHECK(plPlay == before, "lecture sans carte");
         tap(UI::playRect()); run(900000); CHECK(plScan == 2 && fakeCard == Player::READY, "chercher");
         fakeProblem = "";
@@ -1037,7 +1037,7 @@ int main()
         // Lecteur <-> page MIDI ; retour sur la page du titre en cours.
         goMenu(5); run(900000);
         tap(UI::plNextRect()); run(300000); tap(UI::listRect(2)); run(900000); CHECK(fakeCur == 7, "%d", fakeCur);
-        tap(UI::midiLinkRect()); run(1200000); CHECK(ui.currentPage() == UI::MIDI && scr.has("LECTEUR"), "vers MIDI");
+        tap(UI::midiLinkRect()); run(1200000); CHECK(ui.currentPage() == UI::MIDI && scr.has("PLAYER"), "vers MIDI");
         tap(UI::playerLinkRect()); run(1200000); CHECK(ui.currentPage() == UI::PLAYER && scr.has("\"c\"") && scr.has("MIDI"), "vers lecteur");
         tap(UI::endRect()); run(300000); tap(UI::backRect()); run(800000);
         // Curseur de defilement
@@ -1075,9 +1075,9 @@ int main()
           CHECK(!memcmp(ui.midi().matrix, Settings::midi().matrix, 16), "page CANAUX modifiee");
           // Pistes : melodie -> canal 1 impose, basse muette.
           tap(UI::songTracksRect()); run(1500000);
-          CHECK(ui.currentPage() == UI::TRACKS && scr.has("Melodie") && scr.has("(sans nom)") && scr.has("120 notes"), "page pistes");
+          CHECK(ui.currentPage() == UI::TRACKS && scr.has("Melodie") && scr.has("(no name)") && scr.has("120 notes"), "page pistes");
           tap(UI::trackValueRect(1)); run(900000);
-          CHECK(ui.currentPage() == UI::TRACKCH && scr.has("PISTE 2") && scr.has("ORIGINE (canal 1)"), "choix du canal");
+          CHECK(ui.currentPage() == UI::TRACKCH && scr.has("TRACK 2") && scr.has("ORIGINAL (channel 1)"), "choix du canal");
           tap(UI::chanPickRect(0)); run(600000);
           CHECK(ui.currentPage() == UI::TRACKS, "retour aux pistes");
           tap(UI::trackRowRect(2)); run(900000); tap(UI::chanPickRect(11)); run(600000);
@@ -1087,13 +1087,13 @@ int main()
           tap(UI::trackRowRect(2)); run(900000); tap(UI::mutePickRect()); run(600000);
           tap(UI::trackRowRect(3)); run(900000); tap(UI::keepPickRect()); run(600000);
           CHECK(ui.songTracks()[1] == 1 && ui.songTracks()[2] == SongMap::MUTE && ui.songTracks()[0] == 0, "pistes %u %u", ui.songTracks()[1], ui.songTracks()[2]);
-          CHECK(scr.has("MUETTE") && scr.has("canal 1"), "affichage pistes");
+          CHECK(scr.has("MUTED") && scr.has("channel 1"), "affichage pistes");
           tap(UI::backRect()); run(900000); CHECK(ui.currentPage() == UI::SONG, "retour pistes");
           // Ligne des pistes dans la grille : canal 1 <- piste 2, canal 4 vide (basse muette), canal 10 <- piste 4.
           CHECK(ui.chanTracks(0) == 2 && ui.chanTracks(3) == 0 && ui.chanTracks(9) == 8, "pistes par canal %x %x %x", ui.chanTracks(0), ui.chanTracks(3), ui.chanTracks(9));
-          CHECK(scr.has("pist."), "ligne des pistes");
-          tap(UI::trackCellRect(0)); run(300000); CHECK(scr.has("Canal 1 : 2 Melodie"), "noms des pistes du canal");
-          tap(UI::trackCellRect(3)); run(300000); CHECK(scr.has("Canal 4 : aucune piste"), "canal sans piste");
+          CHECK(scr.has("trk."), "ligne des pistes");
+          tap(UI::trackCellRect(0)); run(300000); CHECK(scr.has("Channel 1: 2 Melodie"), "noms des pistes du canal");
+          tap(UI::trackCellRect(3)); run(300000); CHECK(scr.has("Channel 4: no tracks"), "canal sans piste");
           { uint8_t before[16]; memcpy(before, ui.songMatrix(), 16); tap(UI::trackCellRect(5)); run(200000);
             CHECK(!memcmp(before, ui.songMatrix(), 16), "toucher les pistes ne coche rien"); }
           tap(UI::songSaveRect()); run(300000);
@@ -1150,10 +1150,10 @@ int main()
           Engine::start(Engine::MIDI); wcmd("cmd=play&value=0");
           CHECK(fakeMap[2] == SongMap::MUTE && (ui.pushedMidi().matrix[0] >> 5 & 1), "aiguillage web en direct");
           CHECK(wcmd("cmd=songsave") && Settings::song(Settings::songKey("Bach - Toccata.mid")) && Settings::song(Settings::songKey("Bach - Toccata.mid"))->tracks[2] == SongMap::MUTE, "enregistre web");
-          WebBridge::getState(w); CHECK(w.song.own && !w.song.dirty && !strcmp(w.song.msg, "Enregistré"), "%s", w.song.msg);
+          WebBridge::getState(w); CHECK(w.song.own && !w.song.dirty && !strcmp(w.song.msg, "Saved"), "%s", w.song.msg);
           holdArm(0);
           CHECK(wcmd("cmd=songgeneral") && Settings::song(Settings::songKey("Bach - Toccata.mid")), "ecrit bobine armee");
-          WebBridge::getState(w); CHECK(strstr(w.song.msg, "Désarmer"), "%s", w.song.msg);
+          WebBridge::getState(w); CHECK(strstr(w.song.msg, "Disarm"), "%s", w.song.msg);
           for (uint32_t c = 0; c < COIL_COUNT; c++) Safety::disarm(c);
           run(200000);
           CHECK(wcmd("cmd=songgeneral") && !Settings::song(Settings::songKey("Bach - Toccata.mid")) && ui.webTracks()[2] == 0, "general web");
@@ -1184,7 +1184,7 @@ int main()
         CHECK(ui.currentPage() == UI::SETUP && scr.has("SIMPLE") && scr.has("QCW") && !UI::qcwLayout, "choix SIMPLE / PRO / QCW");
         CHECK(Safety::arm(2) == Safety::ArmResult::OK, "armement");
         tap(UI::midiModeRect(2)); run(600000);
-        CHECK(!UI::qcwLayout && !Safety::qcwMode() && strstr(ui.message(), "Désarmer"), "QCW refuse bobine armee : %s", ui.message());
+        CHECK(!UI::qcwLayout && !Safety::qcwMode() && strstr(ui.message(), "Disarm"), "QCW refuse bobine armee : %s", ui.message());
         Safety::disarm(2); run(300000);
         tap(UI::midiModeRect(2)); run(600000);
         CHECK(UI::qcwLayout && Safety::qcwMode() && !UI::proLayout && strstr(ui.message(), "QCW"), "QCW choisi");
@@ -1194,9 +1194,9 @@ int main()
         scr.log.clear(); goHome(); run(1500000);
         CHECK(scr.has("\"QCW\""), "tuile QCW");
         tap(UI::homeRect(1)); run(1500000);
-        CHECK(ui.currentPage() == UI::QCW && scr.has("WICK") && scr.has("ONTIME") && scr.has("AMPLITUDE") && scr.has("DESCENTE") && scr.has("TIRS/S") && scr.has("\"TIR\""), "page QCW");
+        CHECK(ui.currentPage() == UI::QCW && scr.has("WICK") && scr.has("ONTIME") && scr.has("AMPLITUDE") && scr.has("FALL") && scr.has("SHOTS/S") && scr.has("\"FIRE\""), "page QCW");
         CHECK(ui.qcw().amplitude == 0, "amplitude 0 au depart");
-        CHECK(scr.has("ONTIME : SORTIE 2") && scr.has("BUCK : SORTIE 3") && scr.has("GPIO19 / GPIO21"), "branchements affiches");
+        CHECK(scr.has("ONTIME: OUTPUT 2") && scr.has("BUCK: OUTPUT 3") && scr.has("GPIO19 / GPIO21"), "branchements affiches");
         CHECK(scr.has("14.0 ms") && scr.has("20 %"), "ONTIME 14 ms, DESCENTE 20 %% au depart");
         auto qf = [&](int k, int y) { UI::Rect r = UI::qcwFaderRect(k); int x = r.x + r.w / 2;
             scr.touch(x, (UI::QCW_TOP + UI::QCW_BOTTOM) / 2, true); run(200000); scr.fx = Screen::sx(x); scr.fy = y; run(400000); scr.touch(x, y, false); run(300000); };
@@ -1214,7 +1214,7 @@ int main()
 
         const uint32_t s0 = Qcw::shots();
         tap(UI::qcwShotRect()); run(300000);
-        CHECK(Qcw::shots() == s0 && strstr(ui.message(), "Armer"), "TIR bobine desarmee : refuse");
+        CHECK(Qcw::shots() == s0 && strstr(ui.message(), "Arm"), "TIR bobine desarmee : refuse");
         holdArm(Qcw::COIL);
         CHECK(Safety::isArmed(Qcw::COIL), "QCW armee (appui long)");
         clearPins();
@@ -1277,7 +1277,7 @@ int main()
               scr.touch(x, 280, true); run(200000); scr.fx = Screen::sx(x); scr.fy = y; run(400000); scr.touch(x, y, false); run(300000); };
           pf(0, UI::PRO_TOP - 20); CHECK(ui.noteOntime() == 100, "ontime 100 : %u", ui.noteOntime());
           pf(0, (UI::PRO_TOP + UI::PRO_BOTTOM) / 2); CHECK(ui.noteOntime() >= 45 && ui.noteOntime() <= 55, "ontime au milieu %u", ui.noteOntime());
-          CHECK(!ui.liveCoils() && ui.liveTarget() == -1 && scr.has("TOUTES") && scr.has("INDIVIDUEL") && scr.has("PRESET") && !ui.presetOn(), "interrupteurs : LIVE, TOUTES");
+          CHECK(!ui.liveCoils() && ui.liveTarget() == -1 && scr.has("ALL") && scr.has("INDIVIDUAL") && scr.has("PRESET") && !ui.presetOn(), "interrupteurs : LIVE, TOUTES");
           const Envelope svc = ui.midi().env[ui.midi().envMode ? ui.midi().envMode - 1 : 0];
           CHECK(!memcmp(&ui.coilEnvelope(5), &svc, sizeof(svc)), "bobine 6 : enveloppe systeme");
           const Envelope c2 = ui.coilEnvelope(1); // bobine 2 : sa PERSO
@@ -1286,15 +1286,15 @@ int main()
           CHECK(ui.coilEnvelope(1).decayMS == c2.decayMS && ui.coilEnvelope(1).releaseMS == c2.releaseMS, "TOUTES : les autres reglages de chaque bobine restent");
           // PRESET : enveloppes enregistrees, reglages live effaces ; LIVE repart des presets.
           tap(UI::proLiveSwitch()); run(600000);
-          { char want[40]; snprintf(want, sizeof(want), "PRESET : %s", ui.midi().envMode ? MidiConfig::envName(ui.midi().envMode - 1) : "AUTO");
-            CHECK(strstr(ui.message(), want) && (!ui.envLib().use[1] || strstr(ui.message(), "PERSO")), "notification : nom du preset (%s)", ui.message()); }
+          { char want[40]; snprintf(want, sizeof(want), "PRESET: %s", ui.midi().envMode ? MidiConfig::envName(ui.midi().envMode - 1) : "AUTO");
+            CHECK(strstr(ui.message(), want) && (!ui.envLib().use[1] || strstr(ui.message(), "USER")), "notification : nom du preset (%s)", ui.message()); }
           CHECK(ui.presetOn() && !ui.liveCoils() && !memcmp(&ui.coilEnvelope(5), &svc, sizeof(svc)) && !memcmp(&ui.coilEnvelope(1), &c2, sizeof(c2)), "PRESET : enveloppes enregistrees, live efface");
           tap(UI::proLiveSwitch()); run(600000);
           CHECK(!ui.presetOn() && !ui.liveCoils() && !memcmp(&ui.coilEnvelope(5), &svc, sizeof(svc)), "LIVE : depart des presets");
           tap(UI::proLiveSwitch()); run(600000); pf(5, UI::PRO_BOTTOM);
           CHECK(!ui.presetOn() && ui.coilEnvelope(0).releaseMS == 0 && ui.coilEnvelope(5).sustainPct == svc.sustainPct, "fader en PRESET : retour LIVE depuis les presets");
           // INDIVIDUEL : la bobine se choisit sur sa fiche (appui court) ; appui long = armer / desarmer.
-          tap(UI::proTargetSwitch()); run(600000); CHECK(ui.liveTarget() == 0 && scr.has("Bobine 1"), "individuel : bobine 1");
+          tap(UI::proTargetSwitch()); run(600000); CHECK(ui.liveTarget() == 0 && scr.has("Coil 1"), "individuel : bobine 1");
           tap(ui.coilBox(3)); run(600000); CHECK(ui.liveTarget() == 3 && !Safety::isArmed(3), "fiche touchee : bobine 4 choisie, pas armee");
           dump("midi_pro");
           pf(2, UI::PRO_BOTTOM + 20);

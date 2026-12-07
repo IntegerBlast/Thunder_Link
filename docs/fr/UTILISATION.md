@@ -80,8 +80,9 @@ montée de WICK à WICK + AMPLITUDE, descente à 0, ontime coupé 1 ms après.
 
 ## Lecteur
 
-Joue les fichiers de la **mémoire interne** (voir [Installation § 7](INSTALLATION.md#7-mémoire-midi-facultatif)).
-Le lecteur sur carte microSD n'est **pas encore fait**.
+Joue les fichiers de la **mémoire interne** (voir [Installation § 7](INSTALLATION.md#7-mémoire-midi-facultatif))
+puis ceux de la **carte microSD** (dossier `MIDI` ou racine, module câblé selon `Guide_module_SD.pdf`).
+Pour ajouter des morceaux, le plus simple est de copier des fichiers `.mid` sur la carte microSD et de l'insérer.
 
 - Appui court sur un titre : le lire. Appui long : réglages du morceau.
 - Case de gauche : **playlist**, avec le numéro de passage (ordre des appuis). À la fin d'un titre de la
@@ -114,7 +115,7 @@ Tout enregistrement (profils, noms, sorties, réglages) exige des bobines **dés
 - **Téléphone** : PARAMÈTRES > WI-FI, mode TÉLÉPHONE, Activer. Se connecter au réseau `THUNDER-LINK` avec le
   code affiché, puis toucher « Se connecter au réseau » (portail captif).
 - **PC fixe** : mode BOX, choisir la box ; ouvrir l'adresse affichée (ou `http://interrupteur.local`) et taper
-  le code. *Ce mode n'a pas encore été essayé sur une vraie carte.*
+  le code.
 - On y voit l'état et les bobines, on règle le Transient et l'ontime MIDI, on gère la musique (titre, progression,
   lecture, liste, réglages des morceaux). Sur PC, **Échap = STOP**.
 - **Impossible depuis la page** : armer, acquitter, lancer. Son STOP est un confort, pas une sécurité : près

@@ -1,261 +1,262 @@
 # Thunder Link
 
-**Interrupteur pour bobines Tesla sur ESP32, avec écran tactile Nextion 7 pouces.**
-Jusqu'à 6 bobines commandées par fibre optique : mode Transient, MIDI en direct (USB et prise DIN),
-lecteur de fichiers MIDI en mémoire, **pilotage d'une bobine QCW** (ontime et rampe du buck), page web de contrôle,
-et un logiciel PC qui sert de pont MIDI et met à jour le boîtier.
+**Tesla coil interrupter on ESP32, with a 7 inch Nextion touch screen.**
+Up to 6 coils driven through optical fiber: Transient mode, live MIDI (USB and DIN socket),
+MIDI file player (internal memory and microSD card), **QCW coil driving** (ontime and buck ramp), a web control page,
+and a PC program that works as a MIDI bridge and updates the interrupter.
+
+*[Version française](README.fr.md)*
 
 <p align="center">
-  <img src="docs/photos/3579.jpg" alt="Le boîtier Thunder Link ouvert : valise orange, écran tactile 7 pouces sur le tableau MIDI PRO" height="420">
-  <img src="docs/photos/3581.jpg" alt="Une bobine Tesla en marche commandée par Thunder Link : grands éclairs violets" height="420">
+  <img src="docs/photos/3579.jpg" alt="The open Thunder Link interrupter: orange case, 7 inch touch screen on the MIDI PRO desk" height="420">
+  <img src="docs/photos/3581.jpg" alt="A running Tesla coil driven by Thunder Link: large purple sparks" height="420">
 </p>
 
-## Mise en route rapide (Windows, sans rien compiler)
+## Quick start (Windows, nothing to compile)
 
-1. **Télécharger `ThunderLink.exe`** dans les [Releases](https://github.com/IntegerBlast/Thunder_Link/releases/latest).
-   Si la carte n'apparaît pas comme port COM : [pilote USB CP210x](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers).
-2. **Flasher l'ESP32** : le brancher en USB, lancer `ThunderLink.exe`, choisir son port, cliquer
-   **METTRE À JOUR LE BOÎTIER** puis accepter l'**installation complète** (environ 3 minutes).
-3. **Préparer l'écran** (une seule fois) : copier `Syntherrupter_Nextion_NX8048P070_011.tft`, pris dans
-   [ce zip de Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter/releases/download/v4.3.0-beta.4/Syntherrupter_Firmwares_v4.3.0-beta.4.zip),
-   seul sur une microSD FAT32, l'insérer dans l'écran Nextion et le mettre sous tension.
-4. **Câbler**, hors tension et sans bobine. Les signaux de l'ESP32 sont en **3,3 V** : jamais de 5 V sur une
-   broche GPIO ; toutes les masses sont reliées.
+**First time?** The [**Getting started**](docs/GETTING_STARTED.md) guide goes through these steps one by one, in detail,
+up to the first note played.
 
-   [![Schéma de câblage : l'ESP32 et ce qui se branche sur chaque broche](docs/images/cablage.png)](docs/Plans_de_cablage.pdf)
+1. **Download `ThunderLink.exe`** from the [Releases](https://github.com/IntegerBlast/Thunder_Link/releases/latest).
+   If the board does not show up as a COM port: [CP210x USB driver](https://www.silabs.com/developer-tools/usb-to-uart-bridge-vcp-drivers).
+2. **Flash the ESP32**: plug it in over USB, start `ThunderLink.exe`, choose its port, click
+   **UPDATE THE INTERRUPTER** then accept the **full installation** (about 3 minutes).
+3. **Prepare the screen** (once): copy `Syntherrupter_Nextion_NX8048P070_011.tft`, taken from
+   [this Syntherrupter zip](https://github.com/MMMZZZZ/Syntherrupter/releases/download/v4.3.0-beta.4/Syntherrupter_Firmwares_v4.3.0-beta.4.zip),
+   alone on a FAT32 microSD card, insert it into the Nextion screen and power it up.
+4. **Wire**, powered off and without any coil. The ESP32 signals are **3.3 V**: never 5 V on a
+   GPIO pin; all grounds are connected.
 
-   **→ [Plans de câblage complets (PDF)](docs/Plans_de_cablage.pdf)** : une page par montage, avec les composants
-   (sorties vers les émetteurs fibre, écran et alimentation, prise MIDI DIN, arrêt d'urgence). En résumé :
+   [![Wiring diagram: the ESP32 and what connects to each pin](docs/images/wiring.png)](docs/Wiring_diagrams.pdf)
 
-   | ESP32 | Relier à |
+   **→ [Complete wiring diagrams (PDF)](docs/Wiring_diagrams.pdf)**: one page per circuit, with the parts
+   (outputs to the fiber transmitters, screen and power supply, MIDI DIN socket, emergency stop). In short:
+
+   | ESP32 | Connect to |
    |---|---|
-   | 5V/VIN et GND | Alimentation 5 V 2 A, et +5V / GND de l'écran |
-   | GPIO17 et GPIO16 | RX et TX de l'écran (fils croisés) |
-   | GPIO34 | Arrêt d'urgence : 3V3 → bouton coup de poing (contact NF) → 1 kΩ → GPIO34, avec 10 kΩ et 100 nF vers GND. **Obligatoire** : sans lui, l'écran reste sur « E-STOP OUVERT » |
-   | GPIO18, 19, 21, 22, 23, 27 | Sorties 1 à 6 : transistor NPN (1 kΩ en base, 10 kΩ base–masse) → émetteur fibre optique |
+   | 5V/VIN and GND | 5 V 2 A power supply, and the screen's +5V / GND |
+   | GPIO17 and GPIO16 | Screen RX and TX (crossed wires) |
+   | GPIO34 | Emergency stop: 3V3 → mushroom button (NC contact) → 1 kΩ → GPIO34, with 10 kΩ and 100 nF to GND. **Required**: without it, the screen stays on "E-STOP OPEN" |
+   | GPIO18, 19, 21, 22, 23, 27 | Outputs 1 to 6: NPN transistor (1 kΩ on the base, 10 kΩ base–ground) → optical fiber transmitter |
 
-5. **Mettre sous tension** : le bandeau affiche « PRÊT ». Pour jouer depuis le PC, installer
-   [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) (pilote MIDI virtuel, gratuit),
-   cliquer CONNECTER dans `ThunderLink.exe`, puis choisir la sortie MIDI « Thunder Link » dans votre logiciel de musique.
+5. **Power up**: the banner shows "READY". To play from the PC, install
+   [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) (virtual MIDI driver, free),
+   click CONNECT in `ThunderLink.exe`, then choose the "Thunder Link" MIDI output in your music software.
 
-Ensuite : [premiers pas à l'écran](docs/UTILISATION.md) et, **avant toute bobine**, les essais de
-l'[arrêt d'urgence](docs/Guide_arret_urgence.pdf). La mémoire MIDI installée contient 12 morceaux du domaine public (Bach, Beethoven,
-Pachelbel, Grieg, Joplin…, liste dans [`tools/midi_public.txt`](tools/midi_public.txt)) ; pour y mettre vos morceaux, voir [Installation § 7](docs/INSTALLATION.md#7-mémoire-midi-facultatif).
+Next: [first steps on the screen](docs/USAGE.md) and, **before any coil**, the
+[emergency stop](docs/Emergency_stop_guide.pdf) tests. The installed MIDI memory holds 12 public domain pieces (Bach, Beethoven,
+Pachelbel, Grieg, Joplin…, list in [`tools/midi_public.txt`](tools/midi_public.txt)).
+**To add your own songs, the simplest way**: copy `.mid` files onto a microSD card (`MIDI` folder)
+and insert it into the interrupter's microSD reader ([module guide](docs/SD_module_guide.pdf)). You can also put them
+in the internal memory: [Installation § 7](docs/INSTALLATION.md#7-midi-memory-optional).
 
-> *English summary — Thunder Link is an ESP32 interrupter for up to six Tesla coils, driven through
-> fiber optics, with a Nextion 7" touch screen. It offers burst/transient mode, live MIDI (USB and DIN),
-> an onboard MIDI file player, a QCW mode (one output gives the ontime, another the buck ramp PWM,
-> after Finn Hammer's QCW ramp generator), a Wi-Fi control page and a Windows MIDI bridge / firmware updater.
-> It started from [Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter) and is a full rewrite.
-> The interface and documentation are in French. License: MPL-2.0.
-> Quick start (Windows): download `ThunderLink.exe` from Releases, plug in a bare ESP32, click
-> METTRE À JOUR LE BOÎTIER and accept the full install, load the Syntherrupter NX8048P070_011 TFT on the
-> screen, then wire as in the table above (the emergency stop on GPIO34 is required).*
-
-## Le prototype
+## The prototype
 
 <p align="center">
-  <img src="docs/photos/3574.jpg" alt="Le boîtier ouvert, accueil à l'écran" width="32%">
-  <img src="docs/photos/3575.jpg" alt="Tableau MIDI PRO : faders ontime et enveloppe, interrupteurs LIVE / PRESET et TOUTES / INDIVIDUEL" width="58%">
+  <img src="docs/photos/3574.jpg" alt="The open interrupter, home page on the screen" width="32%">
+  <img src="docs/photos/3575.jpg" alt="MIDI PRO desk: ontime and envelope faders, LIVE / PRESET and ALL / INDIVIDUAL switches" width="58%">
 </p>
 
-*Le prototype en essai, bobines débranchées : version 1.8.164, 4 bobines en service ; accueil, puis tableau MIDI PRO
-pendant la lecture d'un morceau. Sur ces photos l'arrêt d'urgence physique n'était pas encore câblé (« E-STOP DÉSACTIVÉ »
-en haut de l'écran) ; il est activé dans les sources publiées.*
+*The prototype under test, coils disconnected: version 1.8.164 (screen still in French), 4 coils in use; home page, then the MIDI PRO desk
+while a song is playing. In these photos the physical emergency stop was not wired yet ("E-STOP DÉSACTIVÉ"
+at the top of the screen); it is enabled in the published sources.*
 
-![Accueil, Transient, tableau MIDI PRO et bobines](docs/images/apercu.png)
+![Home, Transient, MIDI PRO desk and coils](docs/images/apercu.png)
 
-*Images produites par la simulation de l'interface (`test/apercu.py`) : les polices réelles de l'écran diffèrent un peu.*
+*Pictures produced by the interface simulation (`test/apercu.py`): the screen's real fonts differ a little.*
 
 ---
 
 > [!WARNING]
-> **Une bobine Tesla peut tuer.** Ce projet commande des appareils à haute tension et à fort courant.
-> Il est fourni sans aucune garantie (voir la licence). Le logiciel limite l'ontime et le duty, mais il ne
-> remplace pas un **arrêt d'urgence physique qui coupe l'énergie**. Faites tous les essais
-> **bobines débranchées**, à l'oscilloscope ou avec des LED, avant de brancher une bobine.
-> Lisez [`docs/SECURITE.md`](docs/SECURITE.md).
+> **A Tesla coil can kill.** This project drives high voltage, high current devices.
+> It comes with no warranty at all (see the license). The software limits ontime and duty, but it does not
+> replace a **physical emergency stop that cuts the power**. Do all tests
+> **with the coils disconnected**, with an oscilloscope or LEDs, before connecting a coil.
+> Read [`docs/SAFETY.md`](docs/SAFETY.md).
 
-## Ce que fait le boîtier
+## What the interrupter does
 
-- **6 sorties** fibre optique (4 ou 6 bobines en service, au choix), chaque bobine reliée à la sortie
-  de son choix.
-- **Un profil de limites par bobine** : ontime min et max, offtime min, duty max, nombre de voix, canaux MIDI.
-- **Armement bobine par bobine** (appui long) ; à l'allumage tout est désarmé et l'ontime vaut 0.
-- **Transient** : ontime, fréquence (1 à 1000 Hz), cycles par salve, pause entre salves.
-- **MIDI en direct** par USB (avec le logiciel PC) ou par prise **DIN** : matrice canaux → bobines,
-  enveloppes par instrument, enveloppes personnelles PERSO 1 à 6, tableau **SIMPLE** ou **PRO**
-  (faders, réglages LIVE / PRESET, TOUTES / INDIVIDUEL), ontime par bobine.
-- **Mode QCW** : une bobine QCW pilotée sur deux sorties, l'ontime du driver et le PWM de rampe du buck
-  (voir [Mode QCW](#mode-qcw) plus bas).
-- **Lecteur de fichiers MIDI** en mémoire interne (environ 2,4 Mo) : liste A–Z, playlist, boucle, aléatoire,
-  réglages par morceau (canaux, pistes), barre de progression tactile.
-- **Page web** par Wi-Fi : réseau `THUNDER-LINK` pour un téléphone (portail captif), ou rejoindre la box
-  de la maison pour un PC fixe. On y règle et on y surveille ; **on ne peut pas y armer**.
-- **Logiciel PC `ThunderLink.exe`** (Windows) : crée la sortie MIDI « Thunder Link » pour votre logiciel
-  de musique et l'envoie à la carte par USB ; bouton **METTRE À JOUR LE BOÎTIER** (sauvegarde des
-  réglages, écriture, relecture) et installation complète d'une carte neuve.
-- **Aide à l'écran** : schémas de câblage dessinés à partir des broches du programme, et manuel.
+- **6 optical fiber outputs** (4 or 6 coils in use, your choice), each coil wired to the output
+  of your choice.
+- **One limit profile per coil**: min and max ontime, min offtime, max duty, number of voices, MIDI channels.
+- **Coil by coil arming** (long press); at power-up everything is disarmed and the ontime is 0.
+- **Transient**: ontime, frequency (1 to 1000 Hz), cycles per burst, pause between bursts.
+- **Live MIDI** over USB (with the PC program) or through a **DIN** socket: channels → coils matrix,
+  per-instrument envelopes, personal envelopes USER 1 to 6, **SIMPLE** or **PRO** desk
+  (faders, LIVE / PRESET settings, ALL / INDIVIDUAL), ontime per coil.
+- **QCW mode**: a QCW coil driven on two outputs, the driver's ontime and the buck ramp PWM
+  (see [QCW mode](#qcw-mode) below).
+- **MIDI file player** from the internal memory (about 2.4 MB) and from a microSD card: A–Z list, playlist, loop, shuffle,
+  per-song settings (channels, tracks), touch progress bar.
+- **Web page** over Wi-Fi: `THUNDER-LINK` network for a phone (captive portal), or joining the home
+  router for a desktop PC. You can adjust and monitor there; **you cannot arm from it**.
+- **PC program `ThunderLink.exe`** (Windows): creates the "Thunder Link" MIDI output for your music
+  software and sends it to the board over USB; **UPDATE THE INTERRUPTER** button (settings backup,
+  writing, verification) and full installation of a new board.
+- **On-screen help**: wiring diagrams drawn from the program's pins, and a manual.
 
-## Mode QCW
+## QCW mode
 
-Nouveau en **1.9**. Une bobine **QCW** (Quasi Continuous Wave, bobine à rampe : éclairs longs et droits, façon
-« épée ») ne se commande pas par de courtes impulsions : pendant un tir de plusieurs millisecondes, le driver reste
-en marche et la tension du pont monte en rampe grâce à un **buck** (abaisseur) placé devant lui. Thunder Link
-pilote les deux à la fois. La forme du tir et ses valeurs reprennent le générateur de rampe QCW de **Finn Hammer**
-(`QCW_ramp_generator.ino`, 2019), réécrit pour l'ESP32.
-
-<p align="center">
-  <img src="docs/photos/1.jpg" alt="Essai avec la bobine QCW de Marco Lab, commandée par Thunder Link en mode QCW : longue décharge ramifiée au-dessus du tore" height="460">
-  <img src="docs/photos/3638.jpg" alt="L'interface de pilotage des bobines QCW sur le boîtier Thunder Link : forme du tir, faders WICK, ONTIME, AMPLITUDE, DESCENTE, TIRS/S, bobine QCW armée" height="300">
-</p>
-
-*Essai avec la bobine QCW de **Marco Lab**, et l'interface de pilotage QCW sur le boîtier pendant les essais (version de développement
-1.8.172+ : la ligne de diagnostic « TIRS … » a été retirée depuis ; arrêt d'urgence physique pas encore câblé sur ce
-prototype, « E-STOP DÉSACTIVÉ »).*
-
-**▶ [Vidéo de l'essai avec la bobine QCW de Marco Lab (YouTube)](https://youtu.be/UjSodGeG3q0)**
+New in **1.9**. A **QCW** coil (Quasi Continuous Wave, ramped coil: long, straight, "sword" like sparks)
+is not driven with short pulses: during a shot of several milliseconds, the driver stays on and the bridge
+voltage ramps up thanks to a **buck** converter placed in front of it. Thunder Link drives both at once.
+The shot's shape and its values follow **Finn Hammer**'s QCW ramp generator
+(`QCW_ramp_generator.ino`, 2019), rewritten for the ESP32.
 
 <p align="center">
-  <img src="docs/images/qcw.png" alt="Page QCW : forme du tir (buck en orange, ontime en dessous), cinq faders WICK, ONTIME, AMPLITUDE, DESCENTE, TIRS/S, bouton TIR et branchements" width="70%">
+  <img src="docs/photos/1.jpg" alt="Test with Marco Lab's QCW coil, driven by Thunder Link in QCW mode: long branched discharge above the toroid" height="460">
+  <img src="docs/photos/3638.jpg" alt="The QCW driving interface on the Thunder Link interrupter: shot shape, WICK, ONTIME, AMPLITUDE, FALL, SHOTS/S faders, armed QCW coil" height="300">
 </p>
 
-**Mise en service** : PARAMÈTRES > MODE > **QCW**, toutes les bobines désarmées (le choix est enregistré).
-La bobine 2 devient la QCW et la tuile MIDI de l'accueil devient **QCW**.
+*Test with **Marco Lab**'s QCW coil, and the QCW driving interface on the interrupter during the tests (development version
+1.8.172+, screen in French: the "TIRS …" diagnostic line has been removed since; physical emergency stop not wired yet on this
+prototype, "E-STOP DÉSACTIVÉ").*
 
-| Sortie (par défaut) | Signal | Vers |
+**▶ [Video of the test with Marco Lab's QCW coil (YouTube)](https://youtu.be/UjSodGeG3q0)**
+
+<p align="center">
+  <img src="docs/images/qcw.png" alt="QCW page: shot shape (buck in orange, ontime below), five faders WICK, ONTIME, AMPLITUDE, FALL, SHOTS/S, FIRE button and connections" width="70%">
+</p>
+
+**Turning it on**: SETTINGS > MODE > **QCW**, all coils disarmed (the choice is saved).
+Coil 2 becomes the QCW and the home page's MIDI tile becomes **QCW**.
+
+| Output (default) | Signal | To |
 |---|---|---|
-| Sortie 2 (GPIO19), bobine 2 | **Ontime** : haut pendant tout le tir | Validation du driver (par exemple UD2.7), par fibre |
-| Sortie 3 (GPIO21), bobine 3 | **PWM du buck**, 31,25 kHz, rapport cyclique = niveau de la rampe | Commande du buck, **à filtrer côté buck** (comme le montage de Finn Hammer) |
+| Output 2 (GPIO19), coil 2 | **Ontime**: high during the whole shot | Driver enable (for example UD2.7), through fiber |
+| Output 3 (GPIO21), coil 3 | **Buck PWM**, 31.25 kHz, duty cycle = ramp level | Buck control, **to be filtered on the buck side** (like Finn Hammer's circuit) |
 
-La bobine 3 ne s'arme plus (« BUCK QCW » sous elle) ; les autres bobines restent normales. Les deux sorties
-suivent PARAMÈTRES > BOBINES > SORTIE, et la page QCW affiche à droite la sortie et le GPIO de l'ontime et du buck.
+Coil 3 can no longer be armed ("BUCK QCW" under it); the other coils stay normal. Both outputs
+follow SETTINGS > COILS > OUTPUT, and the QCW page shows on the right the output and GPIO of the ontime and of the buck.
 
-**Un tir** (dessiné en haut de la page, buck en orange, ontime en dessous) :
+**A shot** (drawn at the top of the page, buck in orange, ontime below):
 
-1. le buck part au niveau **WICK** pendant 2 ms (amorce de l'arc) ;
-2. l'ontime passe à l'état haut 1 ms après le début du tir ;
-3. le buck monte en rampe de WICK à WICK + AMPLITUDE (**montée**) ;
-4. puis redescend à 0 (**descente**) ;
-5. l'ontime retombe 1 ms après la fin de la descente.
+1. the buck starts at the **WICK** level for 2 ms (arc ignition);
+2. the ontime goes high 1 ms after the start of the shot;
+3. the buck ramps from WICK to WICK + AMPLITUDE (**rise**);
+4. then goes back down to 0 (**fall**);
+5. the ontime goes low 1 ms after the end of the fall.
 
-**Les cinq faders**
+**The five faders**
 
-| Fader | Rôle | Plage |
+| Fader | Role | Range |
 |---|---|---|
-| WICK | Niveau du buck avant la rampe | 1 à 50 / 255 (affiché en % du PWM) |
-| ONTIME | Durée du tir (WICK + montée + descente) | 3 à 23,6 ms, par pas de 0,2 ms |
-| AMPLITUDE | Hauteur de la rampe au-dessus du WICK | crête WICK + AMPLITUDE au plus 253 / 255 ; **0 à l'allumage** |
-| DESCENTE | Durée de la descente en % de la montée | 5 à 100 %, par pas de 5 ; 20 % au départ, comme chez Finn Hammer |
-| TIRS/S | Cadence en marche | 1 à 25 tirs par seconde |
+| WICK | Buck level before the ramp | 1 to 50 / 255 (shown in % of the PWM) |
+| ONTIME | Shot length (WICK + rise + fall) | 3 to 23.6 ms, in steps of 0.2 ms |
+| AMPLITUDE | Ramp height above WICK | peak WICK + AMPLITUDE at most 253 / 255; **0 at power-up** |
+| FALL | Fall length in % of the rise | 5 to 100 %, in steps of 5; 20 % at start, like Finn Hammer |
+| SHOTS/S | Rate while running | 1 to 25 shots per second |
 
-DESCENTE change le partage entre montée et descente, pas l'ontime : la montée s'ajuste pour que le tir garde la
-durée réglée par ONTIME. La page affiche aussi la **crête** du buck et le **duty** (ontime × cadence).
+FALL changes the split between rise and fall, not the ontime: the rise adjusts so that the shot keeps the
+length set by ONTIME. The page also shows the buck **peak** and the **duty** (ontime × rate).
 
-**Jouer** : appui long sur la bobine QCW pour l'armer, puis **TIR** pour un seul tir, ou le **triangle** pour tirer
-TIRS/S fois par seconde. La QCW ne reçoit que ses tirs : ni Transient ni MIDI sur ses deux sorties.
+**Playing**: long press on the QCW coil to arm it, then **FIRE** for a single shot, or the **triangle** to fire
+SHOTS/S times per second. The QCW only receives its shots: neither Transient nor MIDI on its two outputs.
 
-**Protections propres au mode QCW** (`src/Config.h`, `src/engine/Qcw.h`) :
+**Protections specific to QCW mode** (`src/Config.h`, `src/engine/Qcw.h`):
 
-- plafonds vérifiés au départ de chaque tir : ontime **23,6 ms**, montée **18 ms**, crête **253 / 255**,
-  WICK **50 / 255**, au moins **40 ms** entre deux tirs (25 par seconde) ;
-- les **profils des bobines ne s'appliquent pas** à la QCW (leur plafond de 1000 µs reste celui des autres bobines) :
-  choisir WICK, AMPLITUDE et ONTIME d'après son buck et son pont, en commençant bas ;
-- désarmer, ou toute cause d'arrêt (arrêt d'urgence, écran perdu…), coupe **les deux sorties aussitôt, même en plein
-  tir** ;
-- le PWM du buck part par morceaux d'environ 2 ms, remis tant que la bobine est armée : si le programme s'arrête,
-  le buck retombe à 0 au plus tard à la fin du morceau ; un tir qui ne se termine pas est arrêté par un filet de
-  sécurité (broches à 0) 20 ms après sa fin la plus tardive possible.
+- ceilings checked at the start of each shot: ontime **23.6 ms**, rise **18 ms**, peak **253 / 255**,
+  WICK **50 / 255**, at least **40 ms** between two shots (25 per second);
+- the **coil profiles do not apply** to the QCW (their 1000 µs ceiling stays the one of the other coils):
+  choose WICK, AMPLITUDE and ONTIME according to your buck and bridge, starting low;
+- disarming, or any stop cause (emergency stop, screen lost…), cuts **both outputs at once, even in the middle
+  of a shot**;
+- the buck PWM is sent in chunks of about 2 ms, renewed while the coil is armed: if the program stops,
+  the buck falls back to 0 at the latest at the end of the chunk; a shot that does not end is stopped by a
+  safety net (pins at 0) 20 ms after its latest possible end.
 
-Essayé avec la bobine QCW de Marco Lab et son buck, fader DESCENTE compris : ça marche bien.
+Tested with Marco Lab's QCW coil and its buck, FALL fader included: it works well.
 
-## État du projet
+## Project status
 
-Version **1.9**, avec le mode QCW (ci-dessus). Thunder Link a été **essayé sur une bobine Tesla en marche** et tout fonctionne : profils,
-assignation des canaux depuis les morceaux, mode Transient, enveloppes. Essai à 1,30 m des éclairs, sans aucun
-problème, avec un bon blindage du boîtier (vidéo bientôt sur YouTube).
+Version **1.9**, with QCW mode (above). Thunder Link has been **tested on a running Tesla coil** and everything works: profiles,
+channel assignment from the songs, Transient mode, envelopes. Tested 1.30 m from the sparks, without any
+problem, with good shielding of the enclosure (video soon on YouTube).
 
-Mode QCW essayé avec la bobine QCW de Marco Lab et son buck.
+QCW mode tested with Marco Lab's QCW coil and its buck.
 
-Essayé aussi sur la carte : enregistrement des profils, MIDI depuis le PC, lecteur de la mémoire interne,
-tableau MIDI PRO et enveloppes PERSO, page web (téléphone et PC fixe par la box), mise à jour et installation
-par `ThunderLink.exe`.
+Also tested on the board: saving profiles, MIDI from the PC, internal memory player,
+MIDI PRO desk and USER envelopes, web page (phone, and desktop PC through the router), update and installation
+with `ThunderLink.exe`, **microSD card** player, outputs checked with an oscilloscope.
 
-Pas encore fait ou pas encore essayé :
+Not done yet or not tested yet:
 
-| Sujet | État |
+| Topic | Status |
 |---|---|
-| Lecteur sur **carte microSD** | **Pas encore fait** (câblage prévu et documenté) |
-| Arrêt d'urgence physique (GPIO34) | Activé dans ces sources, **pas encore essayé** sur une carte |
-| Mesures à l'oscilloscope (MIDI, lecteur) | Pas encore faites |
-| Fichier d'écran Nextion propre au projet | Pas encore fait : on utilise celui de Syntherrupter |
+| Physical emergency stop (GPIO34) | Enabled in these sources, **not tested yet** on a board |
+| Project's own Nextion screen file | Not done yet: Syntherrupter's is used |
 
-## Matériel
+## Hardware
 
-| Élément | Modèle utilisé |
+| Part | Model used |
 |---|---|
-| Carte | ESP32 DevKit (ESP32-WROOM, ESP32-D0WD-V3, **4 Mo** de flash, USB CP2102) |
-| Écran | Nextion **NX8048P070_011R** (7 pouces, 800 × 480, tactile résistif) |
-| Sorties | 6 émetteurs fibre optique (HFBR-1414 ou IF-E96) par transistor NPN |
-| MIDI DIN | Optocoupleur 6N138 |
-| Arrêt d'urgence | Bouton coup de poing à **deux contacts NF** |
-| Alimentation | 5 V 2 A |
+| Board | ESP32 DevKit (ESP32-WROOM, ESP32-D0WD-V3, **4 MB** flash, CP2102 USB) |
+| Screen | Nextion **NX8048P070_011R** (7 inch, 800 × 480, resistive touch) |
+| Outputs | 6 optical fiber transmitters (HFBR-1414 or IF-E96) through NPN transistors |
+| MIDI DIN | 6N138 optocoupler |
+| Emergency stop | Mushroom button with **two NC contacts** |
+| Power supply | 5 V 2 A |
 
-Broches : sorties **18, 19, 21, 22, 23, 27** · écran **16** (RX) / **17** (TX) · MIDI DIN **32** ·
-arrêt d'urgence **34** · microSD (prévue) 14, 13, 35, 4. Tout est dans [`src/Config.h`](src/Config.h)
-et dans les plans de câblage.
+Pins: outputs **18, 19, 21, 22, 23, 27** · screen **16** (RX) / **17** (TX) · MIDI DIN **32** ·
+emergency stop **34** · microSD 14, 13, 35, 4. Everything is in [`src/Config.h`](src/Config.h)
+and in the wiring diagrams.
 
 ## Documentation
 
-| Document | Contenu |
+| Document | Content |
 |---|---|
-| [Installation](docs/INSTALLATION.md) | Matériel, câblage, écran Nextion, compilation, flash, mémoire MIDI |
-| [Utilisation](docs/UTILISATION.md) | Premiers pas, pages de l'écran, modes, page web, arrêts |
-| [Logiciel PC](docs/LOGICIEL_PC.md) | Pont MIDI et mise à jour du boîtier (`pont/`) |
-| [Sécurité](docs/SECURITE.md) | Protections du programme et ce qu'elles ne font pas |
-| [Développement](docs/DEVELOPPEMENT.md) | Architecture, simulation sur PC, numéro de version, guides PDF |
-| [Plans de câblage (PDF)](docs/Plans_de_cablage.pdf) | Six plans : ensemble, sorties, écran, MIDI, arrêt d'urgence, microSD |
-| [Guide de l'arrêt d'urgence (PDF)](docs/Guide_arret_urgence.pdf) | Câblage, contrôle au multimètre, essais |
-| [Guide de l'interface (PDF)](docs/Guide_interface.pdf) | Chaque page de l'écran, annotée |
-| [Guide du module microSD (PDF)](docs/Guide_module_SD.pdf) | Câblage prévu pour le futur lecteur microSD |
+| [Getting started](docs/GETTING_STARTED.md) | Step by step with `ThunderLink.exe`, no compiling: flashing, screen, wiring, first tests |
+| [Installation](docs/INSTALLATION.md) | Hardware, wiring, Nextion screen, compiling, flashing, MIDI memory |
+| [Usage](docs/USAGE.md) | First steps, screen pages, modes, web page, stops |
+| [PC software](docs/PC_SOFTWARE.md) | MIDI bridge and interrupter update (`pont/`) |
+| [Safety](docs/SAFETY.md) | The program's protections and what they do not do |
+| [Development](docs/DEVELOPMENT.md) | Architecture, PC simulation, version number, interface pictures |
+| [Wiring diagrams (PDF)](docs/Wiring_diagrams.pdf) | Six diagrams: overview, outputs, screen, MIDI, emergency stop, microSD |
+| [Emergency stop guide (PDF)](docs/Emergency_stop_guide.pdf) | Wiring, multimeter check, tests |
+| [Interface guide (PDF)](docs/Interface_guide.pdf) | Every screen page, annotated |
+| [microSD module guide (PDF)](docs/SD_module_guide.pdf) | Wiring and check of the player's microSD module |
 
-## Compiler soi-même
+The same documents in French are in [`docs/fr/`](docs/fr/).
 
-1. Câbler selon [`docs/Plans_de_cablage.pdf`](docs/Plans_de_cablage.pdf), **sans bobine**.
-2. Charger le fichier d'écran de Syntherrupter v4.3.0-beta.4 sur le Nextion (carte microSD de l'écran).
-3. Compiler et flasher avec arduino-cli (**core esp32 3.3.0** ; la 4.0.0 ne compile pas) :
+## Compiling it yourself
+
+1. Wire according to [`docs/Wiring_diagrams.pdf`](docs/Wiring_diagrams.pdf), **without any coil**.
+2. Load the Syntherrupter v4.3.0-beta.4 screen file onto the Nextion (the screen's microSD card).
+3. Compile and flash with arduino-cli (**esp32 core 3.3.0**; 4.0.0 does not compile):
    ```
    python tools/version.py
    arduino-cli compile --fqbn esp32:esp32:esp32 --upload -p COM3 .
    ```
-4. Facultatif : fabriquer la mémoire MIDI avec vos fichiers (`tools/midi_memoire.py`) et l'écrire à `0x1A0000`.
-5. Câbler et essayer l'arrêt d'urgence ([guide](docs/Guide_arret_urgence.pdf)) avant toute bobine.
+4. Optional: build the MIDI memory with your files (`tools/midi_memoire.py`) and write it at `0x1A0000`.
+5. Wire and test the emergency stop ([guide](docs/Emergency_stop_guide.pdf)) before any coil.
 
-Le détail, les variantes et les pièges sont dans [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
+Details, variants and pitfalls are in [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
-## Organisation du dépôt
+## Repository layout
 
 ```
-thunderlink.ino     croquis Arduino (coeur 1 : signal ; coeur 0 : écran, web, surveillance)
-partitions.csv      table de partitions (programme, réglages, mémoire MIDI)
-src/                programme du boîtier
-  engine/             moteur d'impulsions, synthèse MIDI, limiteur, tirs QCW
-  safety/             armement, arrêts, surveillances
-  ui/                 interface dessinée sur l'écran Nextion, aide à l'écran
-  player/             lecteur de fichiers MIDI
-  net/                Wi-Fi et page web
-  config/             profils et réglages en flash
-  hal/                sorties RMT, entrée MIDI DIN
-pont/               logiciel PC (Python) : pont MIDI, mise à jour du boîtier
-test/               simulation sur PC (g++, clang++ ou zig)
-tools/              numéro de version, fabrication de la mémoire MIDI
-docs/               documentation et générateurs des guides PDF
-proto/              banc de mesure de l'écran
+thunderlink.ino     Arduino sketch (core 1: signal; core 0: screen, web, monitoring)
+partitions.csv      partition table (program, settings, MIDI memory)
+src/                interrupter firmware
+  engine/             pulse engine, MIDI synthesis, limiter, QCW shots
+  safety/             arming, stops, monitoring
+  ui/                 interface drawn on the Nextion screen, on-screen help
+  player/             MIDI file player
+  net/                Wi-Fi and web page
+  config/             profiles and settings in flash
+  hal/                RMT outputs, MIDI DIN input
+pont/               PC program (Python): MIDI bridge, interrupter update
+test/               PC simulation (g++, clang++ or zig)
+tools/              version number, MIDI memory builder
+docs/               documentation and PDF guides (French in docs/fr/)
+proto/              screen measurement bench
 ```
 
-## Licence
+Code comments are in French.
 
-[Mozilla Public License 2.0](LICENSE). Crédits et composants tiers : [`NOTICE.md`](NOTICE.md).
+## License
 
-Thunder Link par **@CreatyBin**, à partir de [Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter)
-de Max Zuidberg. Mode QCW d'après le générateur de rampe de Finn Hammer.
+[Mozilla Public License 2.0](LICENSE). Credits and third-party components: [`NOTICE.md`](NOTICE.md).
+
+Thunder Link by **@CreatyBin**, based on [Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter)
+by Max Zuidberg. QCW mode after Finn Hammer's ramp generator.

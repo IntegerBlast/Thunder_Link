@@ -74,7 +74,7 @@ print("Sortie MIDI creee par le pont")
 events = []
 b = core.Bridge(core.VIRTUAL_LABEL, "loop://", url=True, on_event=lambda k, t: events.append((k, t)), virtual_name=TEST)
 b.start()
-check(wait(lambda: b.status == "CONNECTÉ"), "connexion : %s %s" % (b.status, events))
+check(wait(lambda: b.status == "CONNECTED"), "connexion : %s %s" % (b.status, events))
 outs = core.midi_outputs()
 k = core.find_midi(outs, TEST)
 check(k >= 0, "sortie invisible pour les logiciels : %s" % outs)
@@ -83,7 +83,7 @@ try:
     core.VirtualPort(TEST, lambda m: None).close()
     check(False, "deux ports du meme nom")
 except OSError as e:
-    check("déjà pris" in str(e), e)
+    check("already taken" in str(e), e)
 
 print("Bout a bout : logiciel -> sortie du pont -> faux port serie")
 out = rtmidi.MidiOut()
@@ -114,7 +114,7 @@ check(b.state.get("voix") == "2" and b.state.get("arme") == "1", b.state)
 
 print("Port serie perdu puis retrouve ; port MIDI perdu puis recree")
 b._lost("essai")
-check(wait(lambda: b.status == "CONNECTÉ"), "reconnexion serie")
+check(wait(lambda: b.status == "CONNECTED"), "reconnexion serie")
 b._midi.te.virtualMIDIShutdown(b._midi.h)  # le pilote coupe le port
 check(wait(lambda: b._midi is not None and b._midi.alive() and core.find_midi(outputs_seen_by_others(), TEST) >= 0, 8), "port recree")
 

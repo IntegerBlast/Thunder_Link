@@ -18,12 +18,12 @@ struct Palette
     uint16_t bg, surf2, bar, text, muted, accent, glow, orange, warn;
 };
 static const Palette PALETTES[] = {
-    {"RADIOACTIF", rgb(0x000000), rgb(0x1A2600), rgb(0x0F1700), rgb(0xCCFF33), rgb(0x8C9C1A), rgb(0x66FF00), rgb(0x2B4D00), rgb(0xFF6A00), rgb(0xFFE600)},
-    {"AMBRE",      rgb(0x000000), rgb(0x2A1A00), rgb(0x170E00), rgb(0xFFD27F), rgb(0xA07830), rgb(0xFFB000), rgb(0x5A3D00), rgb(0xFF6A00), rgb(0xFFF04D)},
-    {"ACIER",      rgb(0x05080D), rgb(0x0E1A2A), rgb(0x08111C), rgb(0xD6E6FF), rgb(0x6F86A6), rgb(0x4DA3FF), rgb(0x1B3A5C), rgb(0xFF8C1A), rgb(0xFFD21F)},
+    {"RADIOACTIVE", rgb(0x000000), rgb(0x1A2600), rgb(0x0F1700), rgb(0xCCFF33), rgb(0x8C9C1A), rgb(0x66FF00), rgb(0x2B4D00), rgb(0xFF6A00), rgb(0xFFE600)},
+    {"AMBER",      rgb(0x000000), rgb(0x2A1A00), rgb(0x170E00), rgb(0xFFD27F), rgb(0xA07830), rgb(0xFFB000), rgb(0x5A3D00), rgb(0xFF6A00), rgb(0xFFF04D)},
+    {"STEEL",      rgb(0x05080D), rgb(0x0E1A2A), rgb(0x08111C), rgb(0xD6E6FF), rgb(0x6F86A6), rgb(0x4DA3FF), rgb(0x1B3A5C), rgb(0xFF8C1A), rgb(0xFFD21F)},
     {"SYNTHWAVE",  rgb(0x0A0014), rgb(0x24093A), rgb(0x16052A), rgb(0xFFB8F0), rgb(0xA05AA0), rgb(0xFF2BD6), rgb(0x5A0F52), rgb(0xFF9F1C), rgb(0xFFE600)},
-    {"CONTRASTE",  rgb(0x000000), rgb(0x262626), rgb(0x141414), rgb(0xFFFFFF), rgb(0xA0A0A0), rgb(0xFFFFFF), rgb(0x5A5A5A), rgb(0xFFB000), rgb(0xFFE600)},
-    {"PHOSPHORE",  rgb(0x000000), rgb(0x04200F), rgb(0x03150B), rgb(0x7CFFB0), rgb(0x40B878), rgb(0x00FF7F), rgb(0x006B38), rgb(0xFF6A00), rgb(0xFFB000)},
+    {"CONTRAST",  rgb(0x000000), rgb(0x262626), rgb(0x141414), rgb(0xFFFFFF), rgb(0xA0A0A0), rgb(0xFFFFFF), rgb(0x5A5A5A), rgb(0xFFB000), rgb(0xFFE600)},
+    {"PHOSPHOR",  rgb(0x000000), rgb(0x04200F), rgb(0x03150B), rgb(0x7CFFB0), rgb(0x40B878), rgb(0x00FF7F), rgb(0x006B38), rgb(0xFF6A00), rgb(0xFFB000)},
 };
 static constexpr int PALETTE_COUNT = (int) (sizeof(PALETTES) / sizeof(PALETTES[0]));
 static const Palette* pal = &PALETTES[0];
@@ -42,14 +42,14 @@ static constexpr uint16_t REDGLOW = rgb(0x6B0000); // halo des bobines desarmees
 static constexpr uint16_t VIOLET = rgb(0x9B5CFF), VIOGLOW = rgb(0x3A1F66); // bobine qui joue (page MIDI)
 
 static const char* const SIGNATURE = SIGNATURE_TEXT;
-static const char* const TITLES[]  = {"THUNDER LINK", "TRANSIENT", "BOBINES", "PROFILS", "PROFIL", "SAISIE", "MIDI", "CANAUX", "ENVELOPPES", "ENVELOPPE", "CANAUX", "WI-FI", "RÉSEAUX", "LECTEUR", "LETTRES", "MORCEAU", "PARAMÈTRES MIDI", "PISTES", "PARAMÈTRES", "CANAL", "COULEURS", "AIDE", "NOUVELLE ENVELOPPE", "SORTIE", "QCW"};
+static const char* const TITLES[]  = {"THUNDER LINK", "TRANSIENT", "COILS", "PROFILES", "PROFILE", "INPUT", "MIDI", "CHANNELS", "ENVELOPES", "ENVELOPE", "CHANNELS", "WI-FI", "NETWORKS", "PLAYER", "LETTERS", "SONG", "MIDI SETTINGS", "TRACKS", "SETTINGS", "CHANNEL", "COLORS", "HELP", "NEW ENVELOPE", "OUTPUT", "QCW"};
 static_assert(sizeof(TITLES) / sizeof(TITLES[0]) == UI::PAGE_COUNT, "un titre par page");
 // ONTIME : le fader regle la rampe, la valeur affichee est l'ontime qui en decoule.
-static const char* const QCW_NAME[5] = {"WICK", "ONTIME", "AMPLITUDE", "DESCENTE", "TIRS/S"};
+static const char* const QCW_NAME[5] = {"WICK", "ONTIME", "AMPLITUDE", "FALL", "SHOTS/S"};
 static const char* modeName(Engine::Mode m) { return m == Engine::MIDI ? "MIDI" : m == Engine::QCW ? "QCW" : "TRANSIENT"; }
-static const char* const HOME[]    = {"TRANSIENT", "MIDI", "LECTEUR", "PARAMÈTRES"};
-static const char* const SETUP_ITEMS[] = {"BOBINES", "PROFILS", "WI-FI", "COULEURS", "CÂBLAGE", "DOCUMENTATION"};
-static const char* const FIELDNAME[] = {"NOM", "ONTIME MIN", "ONTIME MAX", "OFFTIME MIN", "DUTY MAX", "VOIX MAX", "CANAUX"};
+static const char* const HOME[]    = {"TRANSIENT", "MIDI", "PLAYER", "SETTINGS"};
+static const char* const SETUP_ITEMS[] = {"COILS", "PROFILES", "WI-FI", "COLORS", "WIRING", "DOCUMENTATION"};
+static const char* const FIELDNAME[] = {"NAME", "ONTIME MIN", "ONTIME MAX", "OFFTIME MIN", "DUTY MAX", "VOICES MAX", "CHANNELS"};
 // Champs d'enveloppe au clavier (KEY_ENV + n) : n = 0 attack, 1 decay, 2 sustain, 3 release, 4 amount.
 static const char* const ENVFIELD[] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE", "AMOUNT"};
 // Potentiometres, dans l'ordre de l'ecran, et le champ clavier de chacun.
@@ -86,7 +86,7 @@ enum { ASK_LEAVE = 1, ASK_DELETE, ASK_ENVDEF, ASK_MATRIX, ASK_SONGDEF, ASK_COILS
 // Bobines en service (PARAMETRES > BOBINES) : 4 ou 6. Les rangees de bobines se partagent la largeur.
 static int NC = COIL_COUNT;
 static int coilW() { return (642 - 8 * (NC - 1)) / NC; }
-static const char* const ROWNAME[] = {"ONTIME", "FRÉQ.", "CYCLES", "PAUSE"};
+static const char* const ROWNAME[] = {"ONTIME", "FREQ.", "CYCLES", "PAUSE"};
 static const char* const ROWUNIT[] = {"µs", "Hz", "", "ms"};
 
 // x < 660 : contenu. A droite : STOP, sur toutes les pages. En bas : etat.
@@ -203,7 +203,7 @@ UI::Rect UI::keyRect(bool num, int row, int col)
 const char* const* UI::keyRows(bool num, int layer)
 {
     static const char* const NUM[]   = {"123", "456", "789", "0."};
-    static const char* const ALPHA[] = {"1234567890", "AZERTYUIOP", "QSDFGHJKLM", "WXCVBN-_.+"};
+    static const char* const ALPHA[] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL+", "ZXCVBNM-_."};
     static const char* const SYM[]   = {"!\"#$%&'()*", "+,-./:;<=>", "?@[\\]^_`{|", "}~"};
     return num ? NUM : layer == SYMBOLS ? SYM : ALPHA;
 }
@@ -223,8 +223,8 @@ char UI::keyChar(int row, int col) const
 void UI::say(const char* text, int64_t nowUS)
 {
     // « Desarmer ... » : le message devient un bouton (le toucher desarme tout), affiche plus longtemps.
-    noticeDisarm = strstr(text, "Désarmer") != nullptr;
-    snprintf(noticeBuf, sizeof(noticeBuf), noticeDisarm ? "%s : TOUCHER ICI" : "%s", text);
+    noticeDisarm = strstr(text, "Disarm") != nullptr;
+    snprintf(noticeBuf, sizeof(noticeBuf), noticeDisarm ? "%s: TAP HERE" : "%s", text);
     noticeSeq++;
     noticeUS = nowUS;
 }
@@ -480,7 +480,7 @@ void UI::touch(const Screen::Touch& t, int64_t nowUS)
     {
         // Le message « Desarmer toutes les bobines » touche : tout est desarme (toujours sans danger).
         for (uint32_t c = 0; c < COIL_COUNT; c++) Safety::disarm(c);
-        say("Bobines désarmées", nowUS);
+        say("Coils disarmed", nowUS);
         release();
         return;
     }
@@ -488,7 +488,7 @@ void UI::touch(const Screen::Touch& t, int64_t nowUS)
     {
         if (!Safety::acknowledge())
         {
-            say("Cause encore présente", nowUS);
+            say("Cause still present", nowUS);
         }
         return;
     }
@@ -500,7 +500,7 @@ void UI::touch(const Screen::Touch& t, int64_t nowUS)
         }
         else if (!Engine::start(runMode()))
         {
-            say("Acquitter l'arrêt d'abord", nowUS);
+            say("Acknowledge the stop first", nowUS);
         }
         return;
     }
@@ -528,7 +528,7 @@ void UI::touch(const Screen::Touch& t, int64_t nowUS)
                 case 4: // tuile ETAT : marche / arret du dernier mode
                     if (Engine::isRunning()) Engine::stop();
                     // Dernier mode QCW mais mode QCW quitte depuis : Transient.
-                    else if (!Engine::start(Engine::mode() == Engine::QCW && !qcwLayout ? Engine::TRANSIENT : Engine::mode())) say("Acquitter l'arrêt d'abord", nowUS);
+                    else if (!Engine::start(Engine::mode() == Engine::QCW && !qcwLayout ? Engine::TRANSIENT : Engine::mode())) say("Acknowledge the stop first", nowUS);
                     break;
                 case 5: // arret d'urgence : coupe et desarme tout, acquit a l'ecran
                     Safety::trip(Safety::SCREEN_STOP);
@@ -634,7 +634,7 @@ void UI::touch(const Screen::Touch& t, int64_t nowUS)
                         libChanged();
                         syncCoilEnvs();
                         char t[64];
-                        snprintf(t, sizeof(t), lib.use[c] ? "%s : PERSO %d" : "%s : enveloppe système", Settings::coilName((uint32_t) c), n);
+                        snprintf(t, sizeof(t), lib.use[c] ? "%s: USER %d" : "%s: system envelope", Settings::coilName((uint32_t) c), n);
                         say(t, nowUS);
                         return;
                     }
@@ -646,19 +646,19 @@ void UI::touch(const Screen::Touch& t, int64_t nowUS)
                 mc.envMode = mc.envMode == envIndex + 1 ? 0 : (uint8_t) (envIndex + 1);
                 midiChanged();
                 char t[64];
-                if (mc.envMode) snprintf(t, sizeof(t), "Instrument : %s (toutes les notes)", MidiConfig::envName(envIndex));
-                else snprintf(t, sizeof(t), "Instrument : AUTO (suit le morceau)");
+                if (mc.envMode) snprintf(t, sizeof(t), "Instrument: %s (all notes)", MidiConfig::envName(envIndex));
+                else snprintf(t, sizeof(t), "Instrument: AUTO (follows the song)");
                 say(t, nowUS);
                 return;
             }
             if (envIndex >= (int) MidiConfig::ENVELOPES && envActionRect().has(px, py))
             {
                 char t[48];
-                snprintf(t, sizeof(t), "Supprimer PERSO %d ? Toucher encore", envIndex - (int) MidiConfig::ENVELOPES + 1);
+                snprintf(t, sizeof(t), "Delete USER %d? Tap again", envIndex - (int) MidiConfig::ENVELOPES + 1);
                 if (confirm(ASK_ENVDEL, t, nowUS))
                 {
                     deleteUserEnv(envIndex - (int) MidiConfig::ENVELOPES);
-                    say("Enveloppe supprimée", nowUS);
+                    say("Envelope deleted", nowUS);
                     go(ENVS);
                 }
                 return;
@@ -674,7 +674,7 @@ void UI::touch(const Screen::Touch& t, int64_t nowUS)
                     assignMask ^= 1u << c;
                     syncCoilEnvs();
                     char t[64];
-                    snprintf(t, sizeof(t), (assignMask >> c) & 1 ? "%s : joue la nouvelle enveloppe" : "%s : enveloppe habituelle", Settings::coilName((uint32_t) c));
+                    snprintf(t, sizeof(t), (assignMask >> c) & 1 ? "%s: plays the new envelope" : "%s: usual envelope", Settings::coilName((uint32_t) c));
                     say(t, nowUS);
                     return;
                 }
@@ -782,7 +782,7 @@ void UI::back(int64_t nowUS)
             go(SONG);
             break;
         case SONG:
-            if (!songDirty || confirm(ASK_LEAVE, "Non enregistré : quitter ?", nowUS))
+            if (!songDirty || confirm(ASK_LEAVE, "Not saved: leave?", nowUS))
             {
                 songDirty = false;
                 syncMidi();
@@ -790,7 +790,7 @@ void UI::back(int64_t nowUS)
             }
             break;
         case EDIT:
-            if (!dirty || confirm(ASK_LEAVE, "Non enregistré : quitter ?", nowUS))
+            if (!dirty || confirm(ASK_LEAVE, "Not saved: leave?", nowUS))
             {
                 go(editCoil >= 0 ? COILS : LIST);
             }
@@ -817,11 +817,11 @@ void UI::touchCoils(int64_t nowUS)
         // 4 ou 6 bobines : bobines desarmees, deux appuis.
         if (Safety::armedMask())
         {
-            say("Désarmer toutes les bobines", nowUS);
+            say("Disarm all coils", nowUS);
             return;
         }
         int n = NC == 4 ? (int) COIL_COUNT : 4;
-        if (!confirm(ASK_COILS, n == 4 ? "4 bobines ? Toucher encore" : "6 bobines ? Toucher encore", nowUS))
+        if (!confirm(ASK_COILS, n == 4 ? "4 coils? Tap again" : "6 coils? Tap again", nowUS))
         {
             return;
         }
@@ -834,7 +834,7 @@ void UI::touchCoils(int64_t nowUS)
         NC = n;
         Safety::setUsable(usableCoils());
         if (target >= NC) target = -1;
-        say(n == 4 ? "4 bobines en service" : "6 bobines en service", nowUS);
+        say(n == 4 ? "4 coils in use" : "6 coils in use", nowUS);
         invalidate();
         return;
     }
@@ -844,7 +844,7 @@ void UI::touchCoils(int64_t nowUS)
         {
             if (Safety::armedMask())
             {
-                say("Désarmer toutes les bobines", nowUS);
+                say("Disarm all coils", nowUS);
                 return;
             }
             if (coilNameRect(c).has(px, py))
@@ -895,7 +895,7 @@ void UI::touchList(int64_t nowUS)
     }
     if (pickCoil < 0 && newRect().has(px, py))
     {
-        edit.setDefault("Nouveau");
+        edit.setDefault("New");
         editCoil  = -1;
         editIndex = -1;
         dirty     = true;
@@ -987,7 +987,7 @@ void UI::touchEdit(int64_t nowUS)
         char n[CoilProfile::NAME_LEN + 1];
         snprintf(n, sizeof(n), "%.12s +", edit.name);
         edit.setName(n);
-        say("Copie à enregistrer", nowUS);
+        say("Copy, not saved yet", nowUS);
         return;
     }
     if (delRect().has(px, py))
@@ -997,12 +997,12 @@ void UI::touchEdit(int64_t nowUS)
             go(LIST);
             return;
         }
-        if (!confirm(ASK_DELETE, "Supprimer ? Toucher encore", nowUS))
+        if (!confirm(ASK_DELETE, "Delete? Tap again", nowUS))
         {
             return;
         }
         Settings::Result r = Settings::remove(editIndex);
-        say(r == Settings::Result::OK ? "Supprimé" : r == Settings::Result::INVALID ? "Dernier profil : conservé" : Settings::text(r), nowUS);
+        say(r == Settings::Result::OK ? "Deleted" : r == Settings::Result::INVALID ? "Last profile: kept" : Settings::text(r), nowUS);
         if (r == Settings::Result::OK)
         {
             listTop = 0;
@@ -1043,7 +1043,7 @@ void UI::fieldText(int f, char* s, size_t n) const
             // Canaux regroupes : 1-4 7 10-16
             if (edit.channels == 0xffff || !edit.channels)
             {
-                snprintf(s, n, edit.channels ? "TOUS" : "AUCUN");
+                snprintf(s, n, edit.channels ? "ALL" : "NONE");
                 break;
             }
             size_t k = 0;
@@ -1157,7 +1157,7 @@ void UI::touchKeys(int64_t nowUS)
 
 const char* UI::keyName() const
 {
-    return keyField == KEY_WIFI ? "CODE DE LA BOX" : keyField == KEY_COIL ? "NOM DE LA BOBINE" : keyField >= KEY_ENV ? ENVFIELD[(keyField - KEY_ENV) % 5] : FIELDNAME[keyField];
+    return keyField == KEY_WIFI ? "ROUTER PASSWORD" : keyField == KEY_COIL ? "COIL NAME" : keyField >= KEY_ENV ? ENVFIELD[(keyField - KEY_ENV) % 5] : FIELDNAME[keyField];
 }
 
 // ---------------------------------------------------------------- pages MIDI
@@ -1235,14 +1235,14 @@ void UI::touchMidi(int64_t nowUS)
             syncCoilEnvs();
             char names[64], t[96];
             presetNames(names, sizeof(names));
-            snprintf(t, sizeof(t), presetMode ? "PRESET : %s" : "LIVE : départ %s", names);
+            snprintf(t, sizeof(t), presetMode ? "PRESET: %s" : "LIVE: from %s", names);
             say(t, nowUS);
             return;
         }
         if (proTargetSwitch().has(px, py))
         {
             liveSel = liveSel < 0 ? (lastIndiv < NC ? lastIndiv : 0) : -1;
-            say(liveSel < 0 ? "Faders : toutes les bobines" : "Individuel : toucher une fiche", nowUS);
+            say(liveSel < 0 ? "Faders: all coils" : "Individual: tap a coil card", nowUS);
             return;
         }
     }
@@ -1263,13 +1263,13 @@ void UI::touchMidi(int64_t nowUS)
 // Pourquoi on n'entend rien, ou ce qui joue.
 const char* UI::midiHint() const
 {
-    if (!showBytes[0] && !showBytes[1] && !Engine::bytes(Engine::SDCARD)) return "AUCUN MIDI REÇU";
-    if (!notesSeen)                              return "MIDI REÇU, AUCUNE NOTE";
-    if (!Engine::isRunning(Engine::MIDI))        return "NOTES REÇUES : TOUCHER LE TRIANGLE";
-    if (!Safety::armedMask())                    return "NOTES REÇUES : ARMER UNE BOBINE";
-    if (!note && !maxNote())                     return "NOTES REÇUES : ONTIME À 0 %";
-    if (showVoices && !lampLit)                  return "NOTES COUPÉES : VOIR CANAUX ET PROFIL";
-    return lampLit ? "EN JEU" : "PRÊT À JOUER";
+    if (!showBytes[0] && !showBytes[1] && !Engine::bytes(Engine::SDCARD)) return "NO MIDI RECEIVED";
+    if (!notesSeen)                              return "MIDI RECEIVED, NO NOTES";
+    if (!Engine::isRunning(Engine::MIDI))        return "NOTES RECEIVED: TAP THE TRIANGLE";
+    if (!Safety::armedMask())                    return "NOTES RECEIVED: ARM A COIL";
+    if (!note && !maxNote())                     return "NOTES RECEIVED: ONTIME AT 0 %";
+    if (showVoices && !lampLit)                  return "NOTES CUT: SEE CHANNELS AND PROFILE";
+    return lampLit ? "PLAYING" : "READY TO PLAY";
 }
 
 void UI::touchMatrix(int64_t nowUS)
@@ -1277,7 +1277,7 @@ void UI::touchMatrix(int64_t nowUS)
     uint8_t* mx = page == SONG ? songM : mc.matrix;
     if (page == MATRIX && newRect().has(px, py))
     {
-        if (confirm(ASK_MATRIX, "Tout recocher ? Toucher encore", nowUS))
+        if (confirm(ASK_MATRIX, "Check all again? Tap again", nowUS))
         {
             MidiConfig def;
             def.setDefault();
@@ -1361,7 +1361,7 @@ void UI::saveNewEnv(int64_t nowUS)
     }
     if (k < 0)
     {
-        say("6 enveloppes PERSO : en supprimer une", nowUS);
+        say("6 USER envelopes: delete one", nowUS);
         return;
     }
     lib.user[k] = e;
@@ -1377,8 +1377,8 @@ void UI::saveNewEnv(int64_t nowUS)
     assignMask = 0;
     go(ENVS);
     syncCoilEnvs();
-    if (mask && n) snprintf(t, sizeof(t), fresh ? "PERSO %d créée : %s" : "Déjà dans la liste : PERSO %d pour %s", k + 1, who);
-    else snprintf(t, sizeof(t), fresh ? "PERSO %d créée" : "Déjà dans la liste : PERSO %d", k + 1);
+    if (mask && n) snprintf(t, sizeof(t), fresh ? "USER %d created: %s" : "Already in the list: USER %d for %s", k + 1, who);
+    else snprintf(t, sizeof(t), fresh ? "USER %d created" : "Already in the list: USER %d", k + 1);
     say(t, nowUS);
 }
 
@@ -1401,7 +1401,7 @@ void UI::touchEnvs(int64_t nowUS)
     {
         if ((lib.used & ((1u << EnvLib::USER) - 1)) == (1u << EnvLib::USER) - 1)
         {
-            say("6 enveloppes PERSO : en supprimer une", nowUS);
+            say("6 USER envelopes: delete one", nowUS);
             return;
         }
         newDraft = serviceEnv(); // point de depart : l'enveloppe en service
@@ -1423,10 +1423,10 @@ void UI::touchEnvs(int64_t nowUS)
     {
         mc.envMode = 0;
         midiChanged();
-        say("Instrument : AUTO (suit le morceau)", nowUS);
+        say("Instrument: AUTO (follows the song)", nowUS);
         return;
     }
-    if (newRect().has(px, py) && confirm(ASK_ENVDEF, "Tout remettre ? Toucher encore", nowUS))
+    if (newRect().has(px, py) && confirm(ASK_ENVDEF, "Reset all? Tap again", nowUS))
     {
         MidiConfig def;
         def.setDefault();
@@ -1448,7 +1448,7 @@ void UI::touchEnvEdit()
         }
         if (!envEditable())
         {
-            say("Lecture seule : NOUVELLE ENVELOPPE pour en créer une", nowSeen);
+            say("Read only: NEW ENVELOPE to create one", nowSeen);
             return;
         }
         if (knobValueRect(k).has(px, py))
@@ -1478,12 +1478,12 @@ void UI::acceptKey(int64_t nowUS)
     {
         if (strlen(keyText) < WIFI_MIN)
         {
-            say("8 caractères au moins", nowUS);
+            say("At least 8 characters", nowUS);
             return;
         }
         Net::requestBox(boxName, keyText);
         memset(keyText, 0, sizeof(keyText));
-        say("Box enregistrée", nowUS);
+        say("Router saved", nowUS);
         go(WIFI);
         return;
     }
@@ -1499,13 +1499,13 @@ void UI::acceptKey(int64_t nowUS)
         {
             // Vide : retour au nom par defaut. Ecrit en flash : bobines desarmees.
             Settings::Result r = Settings::saveCoilName((uint32_t) nameCoil, t);
-            say(r == Settings::Result::OK ? "Nom enregistré" : Settings::text(r), nowUS);
+            say(r == Settings::Result::OK ? "Name saved" : Settings::text(r), nowUS);
             if (r == Settings::Result::OK) go(COILS);
             return;
         }
         if (!t[0])
         {
-            say("Nom vide", nowUS);
+            say("Empty name", nowUS);
             return;
         }
         if (strcmp(t, edit.name))
@@ -1546,11 +1546,11 @@ void UI::acceptKey(int64_t nowUS)
         char t[40];
         if (keyField == 4)
         {
-            snprintf(t, sizeof(t), "Entre %u.%u et %u.%u %%", (unsigned) lo / 10, (unsigned) lo % 10, (unsigned) hi / 10, (unsigned) hi % 10);
+            snprintf(t, sizeof(t), "Between %u.%u and %u.%u %%", (unsigned) lo / 10, (unsigned) lo % 10, (unsigned) hi / 10, (unsigned) hi % 10);
         }
         else
         {
-            snprintf(t, sizeof(t), "Entre %u et %u", (unsigned) lo, (unsigned) hi);
+            snprintf(t, sizeof(t), "Between %u and %u", (unsigned) lo, (unsigned) hi);
         }
         say(t, nowUS);
         keyFresh = true;
@@ -1692,10 +1692,10 @@ void UI::hold(int64_t nowUS)
             switch (Safety::arm(holdCoil))
             {
                 case Safety::ArmResult::OK:        break;
-                case Safety::ArmResult::TRIPPED:   say("Acquitter l'arrêt d'abord", nowUS); break;
-                case Safety::ArmResult::NOT_READY: say("Surveillance non prête", nowUS); break;
-                case Safety::ArmResult::BUSY:      say("Réessayer", nowUS); break;
-                case Safety::ArmResult::UNUSED:    say(qcwLayout && holdCoil == (int) Qcw::BUCK_COIL ? "Sortie du buck de la QCW" : "Bobine hors service", nowUS); break;
+                case Safety::ArmResult::TRIPPED:   say("Acknowledge the stop first", nowUS); break;
+                case Safety::ArmResult::NOT_READY: say("Monitoring not ready", nowUS); break;
+                case Safety::ArmResult::BUSY:      say("Try again", nowUS); break;
+                case Safety::ArmResult::UNUSED:    say(qcwLayout && holdCoil == (int) Qcw::BUCK_COIL ? "QCW buck output" : "Coil not in use", nowUS); break;
             }
             release();
         }
@@ -1962,13 +1962,13 @@ void UI::drawCoil(int c)
         int w = r.w * (holdPct > 100 ? 100 : holdPct) / 100;
         screen.fill(r.x, r.y + r.h + 4, w, 8, WARN);
         screen.fill(r.x + w, r.y + r.h + 4, r.w - w, 8, SURF2);
-        screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, WARN, BG, armed ? "DÉSARMER" : "MAINTENIR");
+        screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, WARN, BG, armed ? "DISARM" : "HOLD");
         return;
     }
     if (page == QCW)
     {
         screen.fill(r.x, r.y + r.h + 4, r.w, 8, BG);
-        screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, armed ? ORANGE : DANGER, BG, armed ? "ARMÉE" : "APPUI LONG : ARMER");
+        screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, armed ? ORANGE : DANGER, BG, armed ? "ARMED" : "LONG PRESS: ARM");
         return;
     }
     const CoilLimits& l = Output::all[c].limits();
@@ -2017,7 +2017,7 @@ void UI::drawCoil(int c)
         screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, MUTED, BG, "BUCK QCW"); // sortie du buck : jamais armee
         return;
     }
-    screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, DANGER, BG, armed ? "" : "DÉSARMÉE");
+    screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, DANGER, BG, armed ? "" : "DISARMED");
 }
 
 // Nom des notes d'une bobine : "A4 C5 E5".
@@ -2168,7 +2168,7 @@ static void docText(char* s, size_t n, const Docs::Shape& h)
     }
     else if (h.a == Docs::ARG_ESTOP)
     {
-        snprintf(s, n, h.text, ESTOP_FITTED ? "activé" : "DÉSACTIVÉ (ESTOP_FITTED 0 dans Config.h)");
+        snprintf(s, n, h.text, ESTOP_FITTED ? "enabled" : "DISABLED (ESTOP_FITTED 0 in Config.h)");
     }
     else
     {
@@ -2264,10 +2264,10 @@ void UI::drawStateTile(const Rect& r, int step)
     if (step == 0)
     {
         screen.fill(r.x, r.y, r.w, r.h, BG);
-        snprintf(s, sizeof(s), "%s  %s", modeName(Engine::mode()), trip ? "ARRÊT" : run ? "EN MARCHE" : "ARRÊTÉ");
+        snprintf(s, sizeof(s), "%s  %s", modeName(Engine::mode()), trip ? "STOP" : run ? "RUNNING" : "STOPPED");
         screen.text(r.x + 2, r.y + 4, r.w - 4, 24, SMALL, trip ? DANGER : run ? ACCENT : MUTED, BG, s);
-        screen.text(r.x + 2, r.y + 104, 66, 22, SMALL, MUTED, BG, "charge");
-        screen.text(r.x + r.w - 68, r.y + 104, 66, 22, SMALL, MUTED, BG, "armées");
+        screen.text(r.x + 2, r.y + 104, 66, 22, SMALL, MUTED, BG, "load");
+        screen.text(r.x + r.w - 68, r.y + 104, 66, 22, SMALL, MUTED, BG, "armed");
         return;
     }
     // Bouton rond au centre : lecture (vert) / pause (jaune)
@@ -2318,8 +2318,8 @@ void UI::drawStateGauge(int which)
 void UI::drawStopTile(const Rect& r)
 {
     screen.fill(r.x, r.y, r.w, r.h, DANGER);
-    screen.text(r.x + 2, r.y + 18, r.w - 4, 46, BIG, 0xffff, DANGER, "ARRÊT");
-    screen.text(r.x + 2, r.y + 64, r.w - 4, 46, BIG, 0xffff, DANGER, "D'URGENCE");
+    screen.text(r.x + 2, r.y + 18, r.w - 4, 46, BIG, 0xffff, DANGER, "EMERGENCY");
+    screen.text(r.x + 2, r.y + 64, r.w - 4, 46, BIG, 0xffff, DANGER, "STOP");
     screen.frame(r.x, r.y, r.w, r.h, 0xffff);
     screen.frame(r.x + 3, r.y + 3, r.w - 6, r.h - 6, REDGLOW);
 }
@@ -2418,7 +2418,7 @@ void UI::drawCardFoot(int c)
         }
         char s[32];
         const uint32_t us = coilNote[c] * Output::all[c].limits().maxOntimeUS / 100;
-        if (!armed) snprintf(s, sizeof(s), "DÉSARMÉE");
+        if (!armed) snprintf(s, sizeof(s), "DISARMED");
         else if (shownHz[c]) snprintf(s, sizeof(s), "%luµs %luHz", (unsigned long) us, (unsigned long) shownHz[c]);
         else snprintf(s, sizeof(s), "%lu µs", (unsigned long) us);
         fitText(s, SMALL, Screen::sx(r.x + r.w) - Screen::sx(r.x) - 4);
@@ -2431,14 +2431,14 @@ void UI::drawCardFoot(int c)
     if (holdCoil == c && holdPct >= 30)
     {
         int p = w * (holdPct > 100 ? 100 : holdPct) / 100;
-        screen.text(r.x + 1, y + 4, r.w - 2, 22, SMALL, WARN, BG, armed ? "DÉSARMER" : "MAINTENIR");
+        screen.text(r.x + 1, y + 4, r.w - 2, 22, SMALL, WARN, BG, armed ? "DISARM" : "HOLD");
         screen.fill(x, y + 30, p, 8, WARN);
         screen.fill(x + p, y + 30, w - p, 8, SURF2);
         return;
     }
     if (!armed)
     {
-        screen.text(r.x + 1, y + 4, r.w - 2, 22, SMALL, DANGER, BG, "DÉSARMÉE");
+        screen.text(r.x + 1, y + 4, r.w - 2, 22, SMALL, DANGER, BG, "DISARMED");
         return;
     }
     const CoilLimits& l = Output::all[c].limits();
@@ -2539,7 +2539,7 @@ void UI::skipSong(int dir, int64_t nowUS)
     int k = pickNext(base, dir);
     if (k < 0 || k >= n)
     {
-        say(dir > 0 ? "Dernier titre" : "Premier titre", nowUS);
+        say(dir > 0 ? "Last song" : "First song", nowUS);
         return;
     }
     if (startMidi(nowUS))
@@ -2710,7 +2710,7 @@ void UI::touchTrackChannel()
 static void chanList(uint16_t chans, char* out, size_t n)
 {
     const bool many = __builtin_popcount(chans) > 1;
-    size_t k = (size_t) snprintf(out, n, many ? "canaux" : "canal");
+    size_t k = (size_t) snprintf(out, n, many ? "channels" : "channel");
     bool first = true;
     for (int c = 0; c < 16 && k < n; c++)
     {
@@ -2746,15 +2746,15 @@ bool UI::drawTrackChannel(int i)
     {
         char o[32];
         chanList(t.chans, o, sizeof(o));
-        snprintf(s, sizeof(s), "ORIGINE (%s)", o);
-        const char* lbl = t.chans && Screen::textWidth(SMALL, s) <= keepPickRect().w - 16 ? s : "ORIGINE";
+        snprintf(s, sizeof(s), "ORIGINAL (%s)", o);
+        const char* lbl = t.chans && Screen::textWidth(SMALL, s) <= keepPickRect().w - 16 ? s : "ORIGINAL";
         button(keepPickRect(), lbl, m == SongMap::KEEP, fits(keepPickRect(), lbl));
-        button(mutePickRect(), "MUETTE", m == SongMap::MUTE);
+        button(mutePickRect(), "MUTED", m == SongMap::MUTE);
         return true;
     }
     if (i == 5)
     {
-        screen.text(16, 320, 642, 30, SMALL, MUTED, BG, "Trait orange : canal d'origine de la piste", false);
+        screen.text(16, 320, 642, 30, SMALL, MUTED, BG, "Orange mark: the track's original channel", false);
     }
     return true;
 }
@@ -2769,7 +2769,7 @@ bool UI::drawTracks(int i)
         screen.fill(r.x, r.y, r.w, r.h, BG);
         if (!Player::infoReady(songIndex) || !n)
         {
-            if (i == 0) screen.text(r.x, r.y, r.w, r.h, SMALL, WARN, BG, Player::infoReady(songIndex) ? "Aucune piste" : "Analyse du fichier...", false);
+            if (i == 0) screen.text(r.x, r.y, r.w, r.h, SMALL, WARN, BG, Player::infoReady(songIndex) ? "No tracks" : "Reading the file...", false);
             return true;
         }
         if (k >= n || k >= 16)
@@ -2778,7 +2778,7 @@ bool UI::drawTracks(int i)
         }
         const Smf::TrackInfo& t = Player::infoTrack(k);
         char s[64], v[32];
-        snprintf(s, sizeof(s), "%d  %s", k + 1, t.name[0] ? t.name : "(sans nom)");
+        snprintf(s, sizeof(s), "%d  %s", k + 1, t.name[0] ? t.name : "(no name)");
         fitText(s, SMALL, 300);
         screen.text(r.x + 8, r.y, 300, r.h, SMALL, t.notes ? TEXT : GLOW, BG, s, false);
         snprintf(s, sizeof(s), "%lu notes", (unsigned long) t.notes);
@@ -2788,10 +2788,10 @@ bool UI::drawTracks(int i)
         {
             // Origine : les vrais canaux de la piste (« canal 1 », « canaux 1, 2 »).
             chanList(t.chans, v, sizeof(v));
-            if (!t.chans || Screen::textWidth(SMALL, v) > trackValueRect(i).w - 8) snprintf(v, sizeof(v), "ORIGINE");
+            if (!t.chans || Screen::textWidth(SMALL, v) > trackValueRect(i).w - 8) snprintf(v, sizeof(v), "ORIGINAL");
         }
-        else if (m == SongMap::MUTE) snprintf(v, sizeof(v), "MUETTE");
-        else snprintf(v, sizeof(v), "canal %d", m);
+        else if (m == SongMap::MUTE) snprintf(v, sizeof(v), "MUTED");
+        else snprintf(v, sizeof(v), "channel %d", m);
         // Le canal : un bouton (toute la ligne se touche).
         Rect b = trackValueRect(i);
         screen.text(b.x, b.y, b.w, b.h, SMALL, m == SongMap::MUTE ? DANGER : m ? ORANGE : MUTED, BG, v);
@@ -2852,7 +2852,7 @@ void UI::drawRow(int i)
     uint32_t v = rowValue(i);
     if (i == 2 && v == 0)
     {
-        snprintf(s, sizeof(s), "CONTINU");
+        snprintf(s, sizeof(s), "NONSTOP");
     }
     else
     {
@@ -2887,8 +2887,8 @@ void UI::drawTable(int n)
     char s[24];
     if (n == 0)
     {
-        screen.text(112, r.y, 64, r.h, SMALL, MUTED, BG, "SORTIE");
-        screen.text(180, r.y, 142, r.h, SMALL, MUTED, BG, "PROFIL");
+        screen.text(112, r.y, 64, r.h, SMALL, MUTED, BG, "OUTPUT");
+        screen.text(180, r.y, 142, r.h, SMALL, MUTED, BG, "PROFILE");
         screen.text(330, r.y, 100, r.h, SMALL, MUTED, BG, "ONTIME");
         screen.text(440, r.y, 110, r.h, SMALL, MUTED, BG, "OFFTIME");
         screen.text(560, r.y, 98, r.h, SMALL, MUTED, BG, "DUTY");
@@ -2925,7 +2925,7 @@ bool UI::drawOutPick(int i)
         for (uint32_t c = 0; c < COIL_COUNT; c++) if ((int) Safety::outputOf(c) == i) user = (int) c;
         const bool on = user == outCoil;
         screen.fill(r.x, r.y, r.w, r.h, on ? ACCENT : BG);
-        snprintf(s, sizeof(s), "SORTIE %d", i + 1);
+        snprintf(s, sizeof(s), "OUTPUT %d", i + 1);
         screen.text(r.x + 4, r.y + 12, r.w - 8, 44, BIG, on ? BG : ACCENT, on ? ACCENT : BG, s);
         snprintf(s, sizeof(s), "GPIO%d", PIN_OUTPUTS[i]);
         screen.text(r.x + 4, r.y + 58, r.w - 8, 24, SMALL, on ? BG : MUTED, on ? ACCENT : BG, s);
@@ -2937,8 +2937,8 @@ bool UI::drawOutPick(int i)
     }
     if (i == (int) COIL_COUNT)
     {
-        screen.text(16, 352, 642, 26, SMALL, MUTED, BG, "Toucher la sortie où cette bobine est câblée (bobines désarmées).", false);
-        screen.text(16, 380, 642, 26, SMALL, MUTED, BG, "Sortie déjà prise : les deux bobines échangent leurs sorties.", false);
+        screen.text(16, 352, 642, 26, SMALL, MUTED, BG, "Tap the output this coil is wired to (coils disarmed).", false);
+        screen.text(16, 380, 642, 26, SMALL, MUTED, BG, "Output already taken: the two coils swap their outputs.", false);
     }
     return true;
 }
@@ -2953,7 +2953,7 @@ void UI::touchOutPick(int64_t nowUS)
         }
         if (Safety::armedMask())
         {
-            say("Désarmer toutes les bobines", nowUS);
+            say("Disarm all coils", nowUS);
             return;
         }
         uint8_t was[COIL_COUNT], now[COIL_COUNT];
@@ -2964,7 +2964,7 @@ void UI::touchOutPick(int64_t nowUS)
         now[outCoil] = (uint8_t) k;
         if (!Safety::route(now))
         {
-            say("Désarmer toutes les bobines", nowUS);
+            say("Disarm all coils", nowUS);
             return;
         }
         Settings::Result r = Settings::saveOutputs(now);
@@ -2975,8 +2975,8 @@ void UI::touchOutPick(int64_t nowUS)
             return;
         }
         char t[96];
-        if (other >= 0) snprintf(t, sizeof(t), "%s : sortie %d ; %s : sortie %d", Settings::coilName((uint32_t) outCoil), k + 1, Settings::coilName((uint32_t) other), now[other] + 1);
-        else snprintf(t, sizeof(t), "%s : sortie %d", Settings::coilName((uint32_t) outCoil), k + 1);
+        if (other >= 0) snprintf(t, sizeof(t), "%s: output %d; %s: output %d", Settings::coilName((uint32_t) outCoil), k + 1, Settings::coilName((uint32_t) other), now[other] + 1);
+        else snprintf(t, sizeof(t), "%s: output %d", Settings::coilName((uint32_t) outCoil), k + 1);
         say(t, nowUS);
         go(COILS);
         return;
@@ -3009,7 +3009,7 @@ bool UI::drawList(int i)
         {
             if ((u >> c) & 1)
             {
-                n += snprintf(s + n, sizeof(s) - n, "%s%u", n ? " " : "BOB. ", (unsigned) c + 1);
+                n += snprintf(s + n, sizeof(s) - n, "%s%u", n ? " " : "COIL ", (unsigned) c + 1);
             }
         }
         screen.text(r.x + 450, r.y, r.w - 450, r.h, SMALL, sel ? BG : MUTED, bg, s);
@@ -3029,11 +3029,11 @@ bool UI::drawList(int i)
         }
         if (pickCoil < 0)
         {
-            button(newRect(), "NOUVEAU", false);
+            button(newRect(), "NEW", false);
         }
         else
         {
-            snprintf(s, sizeof(s), "CHOIX BOBINE %d", pickCoil + 1);
+            snprintf(s, sizeof(s), "FOR COIL %d", pickCoil + 1);
             screen.text(newRect().x, newRect().y, newRect().w, newRect().h, SMALL, MUTED, BG, s);
         }
     }
@@ -3054,14 +3054,14 @@ bool UI::drawEdit(int i)
     {
         if (editCoil >= 0)
         {
-            screen.text(dupRect().x, dupRect().y, 296, 48, SMALL, MUTED, BG, "CETTE BOBINE UNIQUEMENT");
+            screen.text(dupRect().x, dupRect().y, 296, 48, SMALL, MUTED, BG, "THIS COIL ONLY");
         }
         else
         {
-            button(dupRect(), "DUPLIQUER", false, SMALL);
-            button(delRect(), editIndex < 0 ? "ABANDONNER" : "SUPPRIMER", false, SMALL);
+            button(dupRect(), "DUPLICATE", false, SMALL);
+            button(delRect(), editIndex < 0 ? "CANCEL" : "DELETE", false, SMALL);
         }
-        button(saveRect(), "ENREGISTRER", dirty, SMALL);
+        button(saveRect(), "SAVE", dirty, SMALL);
     }
     return true;
 }
@@ -3105,15 +3105,15 @@ bool UI::drawKeys(int i)
         if (part[z] == 0)
         {
             part[z] = 1;
-            button(eraseRect(), "EFFACER", false, SMALL);
+            button(eraseRect(), "CLEAR", false, SMALL);
             button(okRect(), "OK", false);
             return false;
         }
         part[z] = 0;
         if (!numeric())
         {
-            button(shiftRect(), layer == UPPER ? "MAJ" : layer == LOWER ? "abc" : "#+=", layer == UPPER, SMALL);
-            button(spaceRect(), "ESPACE", false, SMALL);
+            button(shiftRect(), layer == UPPER ? "SHIFT" : layer == LOWER ? "abc" : "#+=", layer == UPPER, SMALL);
+            button(spaceRect(), "SPACE", false, SMALL);
         }
     }
     return true;
@@ -3139,16 +3139,16 @@ bool UI::drawMidi(int i)
         case 2:
             return true; // plus de rangee de canaux (retiree a la demande)
         case 3:
-            snprintf(s, sizeof(s), "USB %lu  DIN %lu  VOIX %lu", (unsigned long) showBytes[0], (unsigned long) showBytes[1], (unsigned long) showVoices);
+            snprintf(s, sizeof(s), "USB %lu  DIN %lu  VOICES %lu", (unsigned long) showBytes[0], (unsigned long) showBytes[1], (unsigned long) showVoices);
             screen.text(16, 204, 270, 24, SMALL, MUTED, BG, s, false);
             screen.text(290, 204, 368, 24, SMALL, lampLit ? ORANGE : WARN, BG, midiHint());
             return true;
         case 4:
-            button(channelsRect(), "CANAUX", false);
-            button(playerLinkRect(), "LECTEUR", false);
+            button(channelsRect(), "CHANNELS", false);
+            button(playerLinkRect(), "PLAYER", false);
             return true;
         case 6:
-            button(gearRect(), "ENVELOPPES", false, fits(gearRect(), "ENVELOPPES"));
+            button(gearRect(), "ENVELOPES", false, fits(gearRect(), "ENVELOPES"));
             return true;
         default:
             return true;
@@ -3161,14 +3161,14 @@ bool UI::drawMatrix(int i)
     int z = Z_BODY + i;
     if (i == (int) COIL_COUNT + 1 && page == MATRIX)
     {
-        button(newRect(), "RÉINITIALISER", false, SMALL);
+        button(newRect(), "RESET", false, SMALL);
     }
     if (i == (int) COIL_COUNT + 1 && page == SONG)
     {
-        button(songDefRect(), "GÉNÉRAL", false, SMALL);
-        button(songTracksRect(), "PISTES", false, SMALL);
-        button(songSaveRect(), "ENREGISTRER", songDirty, SMALL);
-        button(songPlayRect(), "LIRE", false, SMALL);
+        button(songDefRect(), "GENERAL", false, SMALL);
+        button(songTracksRect(), "TRACKS", false, SMALL);
+        button(songSaveRect(), "SAVE", songDirty, SMALL);
+        button(songPlayRect(), "PLAY", false, SMALL);
     }
     const uint8_t* mx = matrixShown();
     // Page MORCEAU : canaux absents du morceau en gris.
@@ -3183,7 +3183,7 @@ bool UI::drawMatrix(int i)
     if (i == 0 && song && part[z] == 0)
     {
         Rect r = trackCellRect(-1);
-        screen.text(r.x, r.y, r.w + 4, r.h, SMALL, MUTED, BG, "pist.");
+        screen.text(r.x, r.y, r.w + 4, r.h, SMALL, MUTED, BG, "trk.");
     }
     // Entete de la page MORCEAU (canaux + pistes) : 4 paquets de 4 colonnes.
     const int per = i == 0 && song ? 4 : 8;
@@ -3233,14 +3233,14 @@ void UI::touchWifi(int64_t nowUS)
     }
     if (Safety::armedMask())
     {
-        say("Désarmer toutes les bobines", nowUS);
+        say("Disarm all coils", nowUS);
         return;
     }
     if (mode)
     {
         if (Net::mode() == Net::AP && !Net::hasBox())
         {
-            say("Choisir d'abord une box", nowUS);
+            say("Choose a router first", nowUS);
             return;
         }
         Net::requestMode(Net::mode() == Net::AP ? Net::BOX : Net::AP);
@@ -3249,7 +3249,7 @@ void UI::touchWifi(int64_t nowUS)
     {
         if (Net::state() != Net::OFF && Net::state() != Net::FAILED)
         {
-            say("Couper d'abord le Wi-Fi", nowUS);
+            say("Turn Wi-Fi off first", nowUS);
             return;
         }
         Net::requestScan();
@@ -3259,7 +3259,7 @@ void UI::touchWifi(int64_t nowUS)
     else if (code)
     {
         Net::requestNewPassword();
-        say("Nouveau code", nowUS);
+        say("New code", nowUS);
     }
     else if (Net::state() == Net::ON || Net::state() == Net::STARTING)
     {
@@ -3273,7 +3273,7 @@ void UI::touchWifi(int64_t nowUS)
 
 bool UI::drawWifi(int i)
 {
-    static const char* const L[] = {"RÉSEAU", "CODE", "ADRESSE", "ÉTAT"};
+    static const char* const L[] = {"NETWORK", "CODE", "ADDRESS", "STATUS"};
     char s[48];
     if (i < 4)
     {
@@ -3287,13 +3287,13 @@ bool UI::drawWifi(int i)
                 switch (Net::state())
                 {
                     case Net::ON:
-                        if (Net::mode() == Net::AP) snprintf(s, sizeof(s), "ACTIF // %u", (unsigned) Net::clients());
-                        else snprintf(s, sizeof(s), "ACTIF");
+                        if (Net::mode() == Net::AP) snprintf(s, sizeof(s), "ACTIVE // %u", (unsigned) Net::clients());
+                        else snprintf(s, sizeof(s), "ACTIVE");
                         break;
-                    case Net::STARTING: snprintf(s, sizeof(s), "DÉMARRAGE"); break;
-                    case Net::STOPPING: snprintf(s, sizeof(s), "ARRÊT"); break;
-                    case Net::FAILED:   snprintf(s, sizeof(s), "ÉCHEC"); break;
-                    default:            snprintf(s, sizeof(s), "ÉTEINT"); break;
+                    case Net::STARTING: snprintf(s, sizeof(s), "STARTING"); break;
+                    case Net::STOPPING: snprintf(s, sizeof(s), "STOPPING"); break;
+                    case Net::FAILED:   snprintf(s, sizeof(s), "FAILED"); break;
+                    default:            snprintf(s, sizeof(s), "OFF"); break;
                 }
         }
         screen.text(16, y, 190, 48, BIG, MUTED, BG, L[i], false);
@@ -3303,14 +3303,14 @@ bool UI::drawWifi(int i)
     }
     else if (i == 4)
     {
-        button(modeRect(), Net::mode() == Net::AP ? "MODE : TÉLÉPHONE" : "MODE : PC FIXE / BOX", Net::mode() == Net::BOX, SMALL);
-        button(boxRect(), "CHOISIR LA BOX", false, SMALL);
+        button(modeRect(), Net::mode() == Net::AP ? "MODE: PHONE" : "MODE: DESKTOP PC / ROUTER", Net::mode() == Net::BOX, SMALL);
+        button(boxRect(), "CHOOSE ROUTER", false, SMALL);
     }
     else if (i == 5)
     {
         bool on = Net::state() == Net::ON || Net::state() == Net::STARTING;
-        button(wifiRect(), on ? "COUPER" : "ACTIVER", on);
-        button(codeRect(), "NOUVEAU CODE", false, SMALL);
+        button(wifiRect(), on ? "TURN OFF" : "TURN ON", on);
+        button(codeRect(), "NEW CODE", false, SMALL);
     }
     return true;
 }
@@ -3344,7 +3344,7 @@ void UI::touchScan(int64_t nowUS)
         {
             if (!Net::scanSecure(k))
             {
-                say("Réseau non protégé : refusé", nowUS);
+                say("Open network: refused", nowUS);
                 return;
             }
             snprintf(boxName, sizeof(boxName), "%s", Net::scanName(k));
@@ -3365,7 +3365,7 @@ bool UI::drawScan(int i)
             screen.fill(r.x, r.y, r.w, r.h, BG);
             if (i == 0)
             {
-                screen.text(r.x, r.y, r.w, r.h, SMALL, WARN, BG, Net::scan() == Net::DONE ? "Aucun réseau trouvé" : "Recherche en cours...", false);
+                screen.text(r.x, r.y, r.w, r.h, SMALL, WARN, BG, Net::scan() == Net::DONE ? "No network found" : "Searching...", false);
             }
             return true;
         }
@@ -3377,14 +3377,14 @@ bool UI::drawScan(int i)
         char s[48];
         snprintf(s, sizeof(s), "  %s", Net::scanName(k));
         screen.text(r.x, r.y, 460, r.h, SMALL, Net::scanSecure(k) ? TEXT : MUTED, SURF2, s, false);
-        snprintf(s, sizeof(s), Net::scanSecure(k) ? "%d dBm" : "OUVERT", Net::scanLevel(k));
+        snprintf(s, sizeof(s), Net::scanSecure(k) ? "%d dBm" : "OPEN", Net::scanLevel(k));
         screen.text(r.x + 460, r.y, r.w - 460, r.h, SMALL, ORANGE, SURF2, s);
     }
     else if (i == LINES)
     {
         button(prevRect(), "<", false);
         button(nextRect(), ">", false);
-        button(newRect(), "CHERCHER", false);
+        button(newRect(), "SEARCH", false);
     }
     return true;
 }
@@ -3439,7 +3439,7 @@ void UI::touchLetters(int64_t nowUS)
                 return;
             }
         }
-        say("Aucun titre à cette lettre", nowUS);
+        say("No song at this letter", nowUS);
         return;
     }
 }
@@ -3485,7 +3485,7 @@ void UI::openSong(int k)
     songDirty = false;
     Player::requestInfo((uint32_t) k);
     go(SONG);
-    say(m ? "Réglage propre à ce morceau" : "Réglage général (page CANAUX)", pressUS);
+    say(m ? "Settings of this song" : "General settings (CHANNELS page)", pressUS);
 }
 
 void UI::touchSong(int64_t nowUS)
@@ -3503,10 +3503,10 @@ void UI::touchSong(int64_t nowUS)
     }
     if (songDefRect().has(px, py))
     {
-        if (confirm(ASK_SONGDEF, "Réglage général ? Toucher encore", nowUS))
+        if (confirm(ASK_SONGDEF, "General settings? Tap again", nowUS))
         {
             Settings::Result r = Settings::saveSong(songKeyV, nullptr);
-            say(r == Settings::Result::OK ? "Réglage général (page CANAUX)" : Settings::text(r), nowUS);
+            say(r == Settings::Result::OK ? "General settings (CHANNELS page)" : Settings::text(r), nowUS);
             if (r == Settings::Result::OK)
             {
                 memcpy(songM, mc.matrix, sizeof(songM));
@@ -3529,9 +3529,9 @@ void UI::touchSong(int64_t nowUS)
         // Noms des pistes qui jouent sur ce canal
         char s[sizeof(noticeBuf)];
         uint32_t m = chanTracks(c);
-        int n = snprintf(s, sizeof(s), "Canal %d :", c + 1);
-        if (!Player::infoReady(songIndex)) snprintf(s + n, sizeof(s) - n, " analyse...");
-        else if (!m) snprintf(s + n, sizeof(s) - n, " aucune piste");
+        int n = snprintf(s, sizeof(s), "Channel %d:", c + 1);
+        if (!Player::infoReady(songIndex)) snprintf(s + n, sizeof(s) - n, " reading...");
+        else if (!m) snprintf(s + n, sizeof(s) - n, " no tracks");
         for (int k = 0; k < 16 && m && n < (int) sizeof(s) - 1; k++)
         {
             if (!((m >> k) & 1)) continue;
@@ -3591,7 +3591,7 @@ bool UI::startMidi(int64_t nowUS)
     }
     if (!Engine::start(Engine::MIDI))
     {
-        say("Acquitter l'arrêt d'abord", nowUS);
+        say("Acknowledge the stop first", nowUS);
         return false;
     }
     return true;
@@ -3633,7 +3633,7 @@ void UI::touchPlayer(int64_t nowUS)
     if (loopRect().has(px, py))
     {
         loopOn = !loopOn;
-        say(loopOn ? "Lecture en boucle" : "Boucle arrêtée", nowUS);
+        say(loopOn ? "Loop on" : "Loop off", nowUS);
         return;
     }
     if (shuffleRect().has(px, py))
@@ -3641,7 +3641,7 @@ void UI::touchPlayer(int64_t nowUS)
         shuffleOn = !shuffleOn;
         memset(played, 0, sizeof(played));
         rng ^= (uint32_t) nowUS | 1;
-        say(shuffleOn ? "Lecture aléatoire" : "Lecture dans l'ordre", nowUS);
+        say(shuffleOn ? "Shuffle on" : "Play in order", nowUS);
         return;
     }
     if (plPrevRect().has(px, py))
@@ -3726,7 +3726,7 @@ void UI::touchPlayer(int64_t nowUS)
             }
             else
             {
-                say("Playlist pleine", nowUS);
+                say("Playlist full", nowUS);
                 return;
             }
             plDirty = true;
@@ -3760,9 +3760,9 @@ bool UI::drawPlayer(int i)
             screen.fill(r.x, r.y, r.w, r.h, BG);
             if (i == 0 && !Player::count())
             {
-                const char* t = Player::card() == Player::SCANNING ? "Lecture de la carte..."
-                              : Player::card() == Player::READY ? "Aucun fichier .mid (racine ou dossier midi)"
-                              : Player::problem()[0] ? Player::problem() : "Pas de carte SD";
+                const char* t = Player::card() == Player::SCANNING ? "Reading the card..."
+                              : Player::card() == Player::READY ? "No .mid file (root or midi folder)"
+                              : Player::problem()[0] ? Player::problem() : "No SD card";
                 screen.text(r.x, r.y, r.w, r.h, SMALL, WARN, BG, t, false);
             }
             return true;
@@ -3795,14 +3795,14 @@ bool UI::drawPlayer(int i)
         fitText(s, SMALL, r.w - 180);
         screen.text(r.x + 90, r.y, r.w - 180, r.h, SMALL, now ? ORANGE : picked ? TEXT : MUTED, now ? SURF2 : BG, s, false);
         bool memo = k < (int) Player::memory();
-        screen.text(r.x + r.w - 84, r.y + 9, 76, r.h - 18, SMALL, memo ? GLOW : WARN, now ? SURF2 : BG, memo ? "MÉM" : "SD");
+        screen.text(r.x + r.w - 84, r.y + 9, 76, r.h - 18, SMALL, memo ? GLOW : WARN, now ? SURF2 : BG, memo ? "MEM" : "SD");
         screen.fill(r.x, r.y + r.h + 2, r.w, 1, GLOW);
         return true;
     }
     if (i == PLINES)
     {
         char s[96], a[12], b[12];
-        static const char* const ST[] = {"ARRÊTÉ", "LECTURE", "PAUSE", "FIN", "ERREUR"};
+        static const char* const ST[] = {"STOPPED", "PLAYING", "PAUSE", "END", "ERROR"};
         int cur = Player::current();
         // Etat, titre ; titre coche : sa place dans la playlist. Sinon, la taille de la playlist.
         char pl[24] = "";
@@ -3812,7 +3812,7 @@ bool UI::drawPlayer(int i)
         }
         else if (cur < 0 && plN)
         {
-            snprintf(pl, sizeof(pl), "  playlist : %lu", (unsigned long) plN);
+            snprintf(pl, sizeof(pl), "  playlist: %lu", (unsigned long) plN);
         }
         char t[80];
         snprintf(t, sizeof(t), "%s", cur >= 0 ? Player::name(cur) : "");
@@ -3851,7 +3851,7 @@ bool UI::drawPlayer(int i)
         Player::State st = Player::state();
         if (!Player::count())
         {
-            button(scanRect(), "CHERCHER", false, SMALL);
+            button(scanRect(), "SEARCH", false, SMALL);
         }
         else
         {
@@ -3876,7 +3876,7 @@ bool UI::drawPlayer(int i)
             button(songNextRect(), "", false);
             drawSkipIcon(songNextRect(), 1);
         }
-        button(endRect(), "ARRÊTER", false, SMALL);
+        button(endRect(), "STOP", false, SMALL);
         return true;
     }
     if (i == PLINES + 3)
@@ -3937,13 +3937,13 @@ void UI::remote(const WebCommand& c)
             {
                 pickFile = (int) v;
                 Player::play(v);
-                msg(Engine::isRunning(Engine::MIDI) ? "" : "Lancer le mode MIDI sur l'écran");
+                msg(Engine::isRunning(Engine::MIDI) ? "" : "Start MIDI mode on the screen");
             }
             break;
         case WebCommand::PAUSE:     Player::pause(); break;
         case WebCommand::RESUME:
             Player::resume();
-            if (!Engine::isRunning(Engine::MIDI)) msg("Lancer le mode MIDI sur l'écran");
+            if (!Engine::isRunning(Engine::MIDI)) msg("Start MIDI mode on the screen");
             break;
         case WebCommand::STOP_SONG: Player::stop(); break;
         case WebCommand::SEEK:
@@ -3985,7 +3985,7 @@ void UI::remote(const WebCommand& c)
             {
                 bool general = c.type == WebCommand::SONG_GENERAL;
                 Settings::Result r = Settings::saveSong(Settings::songKey(Player::name(wSel)), general ? nullptr : wM, general ? nullptr : wT);
-                msg(r == Settings::Result::OK ? (general ? "Réglage général (page CANAUX)" : "Enregistré") : Settings::text(r));
+                msg(r == Settings::Result::OK ? (general ? "General settings (CHANNELS page)" : "Saved") : Settings::text(r));
                 if (r == Settings::Result::OK)
                 {
                     if (general)
@@ -4119,8 +4119,8 @@ bool UI::drawChans(int i)
     }
     else if (i == 4)
     {
-        button(allRect(), "TOUS", false);
-        button(noneRect(), "AUCUN", false);
+        button(allRect(), "ALL", false);
+        button(noneRect(), "NONE", false);
     }
     return true;
 }
@@ -4159,14 +4159,14 @@ bool UI::drawEnvs(int i)
         char s[64], t[128] = "";
         if (user)
         {
-            snprintf(s, sizeof(s), "  PERSO %d", k + 1);
+            snprintf(s, sizeof(s), "  USER %d", k + 1);
             coilsUsing(k + 1, t, sizeof(t)); // noms des bobines qui l'utilisent
             fitText(t, SMALL, r.w - 104);
         }
         else
         {
             snprintf(s, sizeof(s), "  %s", MidiConfig::envName(i));
-            if (mc.envMode == i + 1) snprintf(t, sizeof(t), "EN SERVICE"); // instrument choisi
+            if (mc.envMode == i + 1) snprintf(t, sizeof(t), "IN USE"); // instrument choisi
         }
         screen.text(r.x, r.y, 96, 22, SMALL, TEXT, SURF2, s, false);
         screen.text(r.x + 96, r.y, r.w - 96, 22, SMALL, ACCENT, SURF2, t, false);
@@ -4178,7 +4178,7 @@ bool UI::drawEnvs(int i)
     {
         // Trois boutons, meme taille de texte ; NOUVELLE ENVELOPPE avec un « + ».
         Rect r = newEnvRect();
-        const char* lbl = "NOUVELLE ENVELOPPE";
+        const char* lbl = "NEW ENVELOPE";
         const int tw = Screen::textWidth(SMALL, lbl), x0 = r.x + (r.w - (tw + 34)) / 2, cy = r.y + r.h / 2;
         screen.fill(r.x, r.y, r.w, r.h, BG);
         screen.fill(x0, cy - 2, 22, 4, ACCENT);
@@ -4186,7 +4186,7 @@ bool UI::drawEnvs(int i)
         screen.text(x0 + 32, r.y + 2, tw + 4, r.h - 4, SMALL, ACCENT, BG, lbl);
         neon(r, ACCENT, GLOW);
         button(autoRect(), "AUTO", mc.envMode == 0, SMALL); // instrument : suit le morceau
-        button(newRect(), "DÉFAUTS", false, SMALL);
+        button(newRect(), "DEFAULTS", false, SMALL);
     }
     return true;
 }
@@ -4288,7 +4288,7 @@ bool UI::drawEnvEdit(int i)
         // Ligne du bas : bobines (noms) qui recoivent l'enveloppe, deux paquets de trois.
         if (page == ENVEDIT && !user)
         {
-            screen.text(16, 392, 642, 46, SMALL, MUTED, BG, "ENVELOPPE SYSTÈME (LECTURE SEULE)  //  CRÉER : NOUVELLE ENVELOPPE");
+            screen.text(16, 392, 642, 46, SMALL, MUTED, BG, "SYSTEM ENVELOPE (READ ONLY)  //  CREATE: NEW ENVELOPE");
             return true;
         }
         const int z10 = Z_BODY + 10, ph = part[z10];
@@ -4311,17 +4311,17 @@ bool UI::drawEnvEdit(int i)
         screen.fill(494, 68, 164, 134, BG);
         if (page == ENVNEW)
         {
-            button(envActionRect(), "ENREGISTRER", false, SMALL);
+            button(envActionRect(), "SAVE", false, SMALL);
         }
         else if (user)
         {
-            button(envActionRect(), "SUPPRIMER", false, SMALL);
+            button(envActionRect(), "DELETE", false, SMALL);
         }
         else
         {
             const bool on = mc.envMode == envIndex + 1;
-            button(envActionRect(), on ? "EN SERVICE" : "UTILISER", on, SMALL);
-            screen.text(494, 136, 164, 30, SMALL, MUTED, BG, on ? "toucher : AUTO" : "pour toutes les notes");
+            button(envActionRect(), on ? "IN USE" : "USE", on, SMALL);
+            screen.text(494, 136, 164, 30, SMALL, MUTED, BG, on ? "tap: AUTO" : "for all notes");
         }
         return true;
     }
@@ -4381,7 +4381,7 @@ void UI::presetNames(char* out, size_t n) const
         const char* name;
         if (lib.use[c])
         {
-            snprintf(perso[lib.use[c] - 1], sizeof(perso[0]), "PERSO %d", lib.use[c]);
+            snprintf(perso[lib.use[c] - 1], sizeof(perso[0]), "USER %d", lib.use[c]);
             name = perso[lib.use[c] - 1];
         }
         else
@@ -4445,15 +4445,15 @@ bool UI::drawMidiPro(int i)
             }
             char n[24];
             const Rect t = proTargetSwitch();
-            snprintf(n, sizeof(n), "%s", liveSel >= 0 ? Settings::coilName((uint32_t) liveSel) : "INDIVIDUEL");
+            snprintf(n, sizeof(n), "%s", liveSel >= 0 ? Settings::coilName((uint32_t) liveSel) : "INDIVIDUAL");
             fitText(n, SMALL, Screen::sx(t.x + (t.w - 108) / 2) - Screen::sx(t.x) - 4);
-            drawSwitch(t, "TOUTES", n, liveSel >= 0);
+            drawSwitch(t, "ALL", n, liveSel >= 0);
             return true;
         }
         case 7:
-            button(channelsRect(), "CANAUX", false, SMALL);
-            button(playerLinkRect(), "LECTEUR", false, SMALL);
-            button(gearRect(), "ENVELOPPES", false, SMALL);
+            button(channelsRect(), "CHANNELS", false, SMALL);
+            button(playerLinkRect(), "PLAYER", false, SMALL);
+            button(gearRect(), "ENVELOPES", false, SMALL);
             return true;
         case 8:
             // Pourquoi rien ne joue : sous l'etat general, a droite de la courbe.
@@ -4566,12 +4566,12 @@ bool UI::drawZone(int z, int64_t)
             }
             else if (page == OUTPICK)
             {
-                snprintf(s, sizeof(s), "SORTIE : %s", Settings::coilName((uint32_t) outCoil));
+                snprintf(s, sizeof(s), "OUTPUT: %s", Settings::coilName((uint32_t) outCoil));
             }
             else if (page == ENVEDIT)
             {
-                if (envIndex < (int) MidiConfig::ENVELOPES) snprintf(s, sizeof(s), "%s (SYSTÈME)", MidiConfig::envName(envIndex));
-                else snprintf(s, sizeof(s), "PERSO %d", envIndex - (int) MidiConfig::ENVELOPES + 1);
+                if (envIndex < (int) MidiConfig::ENVELOPES) snprintf(s, sizeof(s), "%s (SYSTEM)", MidiConfig::envName(envIndex));
+                else snprintf(s, sizeof(s), "USER %d", envIndex - (int) MidiConfig::ENVELOPES + 1);
             }
 
             else if (page == DOC)
@@ -4581,7 +4581,7 @@ bool UI::drawZone(int z, int64_t)
             else if (page == TRACKCH)
             {
                 const char* nm = Player::infoTrack((uint32_t) pickTrack).name;
-                snprintf(s, sizeof(s), "PISTE %d  %s", pickTrack + 1, nm[0] ? nm : "");
+                snprintf(s, sizeof(s), "TRACK %d  %s", pickTrack + 1, nm[0] ? nm : "");
             }
             else
             {
@@ -4621,10 +4621,10 @@ bool UI::drawZone(int z, int64_t)
         {
             Rect r = ackRect();
             uint32_t t = Safety::tripCauses(), c = Safety::activeConditions();
-            const char* why = (t & Safety::ESTOP) || (c & Safety::ESTOP) ? "E-STOP OUVERT" : (t & Safety::SCREEN_LOST) ? "ÉCRAN PERDU"
-                            : (t & Safety::SCREEN_STOP) ? "ARRÊT ÉCRAN" : (t & Safety::WEB_STOP) ? "ARRÊT WEB"
-                            : (t & Safety::ENGINE) || (c & Safety::ENGINE) ? "MOTEUR BLOQUÉ" : t ? "DÉFAUT INTERNE"
-                            : ESTOP_FITTED ? "PRÊT" : "PRÊT // E-STOP DÉSACTIVÉ";
+            const char* why = (t & Safety::ESTOP) || (c & Safety::ESTOP) ? "E-STOP OPEN" : (t & Safety::SCREEN_LOST) ? "SCREEN LOST"
+                            : (t & Safety::SCREEN_STOP) ? "SCREEN STOP" : (t & Safety::WEB_STOP) ? "WEB STOP"
+                            : (t & Safety::ENGINE) || (c & Safety::ENGINE) ? "ENGINE STALLED" : t ? "INTERNAL FAULT"
+                            : ESTOP_FITTED ? "READY" : "READY // E-STOP DISABLED";
             if (noticeUS)
             {
                 snprintf(s, sizeof(s), "%s", noticeBuf);
@@ -4633,7 +4633,7 @@ bool UI::drawZone(int z, int64_t)
             }
             else if (t)
             {
-                snprintf(s, sizeof(s), "!! %s : ACQUITTER", why);
+                snprintf(s, sizeof(s), "!! %s: ACKNOWLEDGE", why);
                 screen.text(r.x, r.y, r.w, r.h, SMALL, 0xffff, DANGER, s);
             }
             else
@@ -4662,14 +4662,14 @@ bool UI::drawZone(int z, int64_t)
                 snprintf(s, sizeof(s), "  inter:~$ %d/%d", n, NC); // bobines armees
                 // Signature : place pour une version longue (1.7.1234+) et les polices reelles, un peu plus larges.
                 screen.text(0, 446, 110, 34, SMALL, n ? OKC : MUTED, BAR, s, false);
-                snprintf(s, sizeof(s), "%s %s", st == Player::PLAYING ? "LECTURE :" : "PAUSE :", Player::name(Player::current()));
+                snprintf(s, sizeof(s), "%s %s", st == Player::PLAYING ? "PLAYING:" : "PAUSED:", Player::name(Player::current()));
                 fitText(s, SMALL, 200);
                 screen.text(110, 446, 206, 34, SMALL, st == Player::PLAYING ? ORANGE : WARN, BAR, s, false);
                 screen.text(316, 446, 324, 34, SMALL, MUTED, BAR, SIGNATURE);
                 screen.text(640, 446, 160, 34, SMALL, run ? BG : MUTED, run ? ACCENT : BAR, mode);
                 return true;
             }
-            snprintf(s, sizeof(s), n > 1 ? "  inter:~$ %d BOBINES ARMÉES" : n ? "  inter:~$ %d BOBINE ARMÉE" : "  inter:~$ AUCUNE BOBINE ARMÉE", n);
+            snprintf(s, sizeof(s), n > 1 ? "  inter:~$ %d COILS ARMED" : n ? "  inter:~$ %d COIL ARMED" : "  inter:~$ NO COIL ARMED", n);
             screen.text(0, 446, 278, 34, SMALL, n ? OKC : MUTED, BAR, s, false);
             screen.text(278, 446, 332, 34, SMALL, ORANGE, BAR, SIGNATURE);
             screen.text(610, 446, 190, 34, SMALL, run ? BG : MUTED, run ? ACCENT : BAR, mode);
@@ -4802,7 +4802,7 @@ bool UI::drawZone(int z, int64_t)
         else if (i == (int) COIL_COUNT + 1)
         {
             char s[32];
-            snprintf(s, sizeof(s), "BOBINES EN SERVICE : %d", NC);
+            snprintf(s, sizeof(s), "COILS IN USE: %d", NC);
             button(coilCountRect(), s, false, SMALL);
         }
         return true;
@@ -4825,14 +4825,14 @@ bool UI::drawZone(int z, int64_t)
             }
         }
         uint32_t d = q[w].ontimeUS * q[w].freqHz / 1000, m = Output::all[w].limits().maxDutyPerm;
-        snprintf(s, sizeof(s), "BOBINE %d : DUTY DEMANDÉ %lu.%lu %%  //  LIMITE %lu.%lu %%", w + 1, (unsigned long) d / 10, (unsigned long) d % 10, (unsigned long) m / 10, (unsigned long) m % 10);
+        snprintf(s, sizeof(s), "COIL %d: DUTY REQUESTED %lu.%lu %%  //  LIMIT %lu.%lu %%", w + 1, (unsigned long) d / 10, (unsigned long) d % 10, (unsigned long) m / 10, (unsigned long) m % 10);
         screen.text(16, 276, 640, 26, SMALL, d > m ? WARN : MUTED, BG, s, false);
     }
     else if (i == ROWS + 1)
     {
         if (target < 0)
         {
-            button(targetRect(), "TOUTES", false);
+            button(targetRect(), "ALL", false);
         }
         else
         {
@@ -5068,7 +5068,7 @@ void UI::setDashboard(uint32_t mode, int64_t nowUS)
     {
         if (Safety::armedMask() || !Safety::setQcw(toQcw))
         {
-            say("Désarmer toutes les bobines", nowUS);
+            say("Disarm all coils", nowUS);
             return;
         }
         if (Engine::isRunning(Engine::QCW))
@@ -5085,7 +5085,7 @@ void UI::setDashboard(uint32_t mode, int64_t nowUS)
         proChangedUS = nowUS;
         invalidate();
     }
-    say(toQcw ? "QCW : sortie 2 = ontime, 3 = buck" : proLayout ? "Tableau MIDI : PRO" : "Tableau MIDI : SIMPLE", nowUS);
+    say(toQcw ? "QCW: output 2 = ontime, 3 = buck" : proLayout ? "MIDI desk: PRO" : "MIDI desk: SIMPLE", nowUS);
 }
 
 void UI::touchQcw(int64_t nowUS)
@@ -5104,11 +5104,11 @@ void UI::touchQcw(int64_t nowUS)
     {
         if (Safety::tripCauses())
         {
-            say("Acquitter l'arrêt d'abord", nowUS);
+            say("Acknowledge the stop first", nowUS);
         }
         else if (!Safety::isArmed(Qcw::COIL))
         {
-            say("Armer la QCW : appui long", nowUS);
+            say("Arm the QCW: long press", nowUS);
         }
         else
         {
@@ -5211,13 +5211,13 @@ bool UI::drawQcw(int i)
         screen.fill(x, 188, w, 212, BG);
         screen.text(x, 188, 70, 26, SMALL, ORANGE, BG, "BUCK", false);
         screen.text(x + 70, 188, w - 70, 26, SMALL, TEXT, BG, "ONTIME", false);
-        snprintf(s, sizeof(s), "CRÊTE  %lu.%lu %%", (unsigned long) pk / 10, (unsigned long) pk % 10);
+        snprintf(s, sizeof(s), "PEAK  %lu.%lu %%", (unsigned long) pk / 10, (unsigned long) pk % 10);
         screen.text(x, 218, w, 26, SMALL, ORANGE, BG, s, false);
         snprintf(s, sizeof(s), "DUTY  %lu.%lu %%", (unsigned long) duty / 10, (unsigned long) duty % 10);
         screen.text(x, 246, w, 26, SMALL, MUTED, BG, s, false);
-        snprintf(s, sizeof(s), "ONTIME : SORTIE %lu", (unsigned long) oOn + 1);
+        snprintf(s, sizeof(s), "ONTIME: OUTPUT %lu", (unsigned long) oOn + 1);
         screen.text(x, 318, w, 26, SMALL, TEXT, BG, s, false);
-        snprintf(s, sizeof(s), "BUCK : SORTIE %lu", (unsigned long) oBuck + 1);
+        snprintf(s, sizeof(s), "BUCK: OUTPUT %lu", (unsigned long) oBuck + 1);
         screen.text(x, 344, w, 26, SMALL, ORANGE, BG, s, false);
         snprintf(s, sizeof(s), "GPIO%d / GPIO%d", PIN_OUTPUTS[oOn < COIL_COUNT ? oOn : 0], PIN_OUTPUTS[oBuck < COIL_COUNT ? oBuck : 0]);
         screen.text(x, 370, w, 26, SMALL, MUTED, BG, s, false);
@@ -5225,7 +5225,7 @@ bool UI::drawQcw(int i)
     }
     if (i == 7)
     {
-        button(qcwShotRect(), "TIR", false);
+        button(qcwShotRect(), "FIRE", false);
     }
     return true;
 }

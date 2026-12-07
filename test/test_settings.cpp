@@ -64,7 +64,7 @@ int main()
     CHECK(Settings::remove(1) == R::IN_USE, "supprime un profil utilise");
     CHECK(Settings::save(9, p) == R::INVALID && Settings::select(0, 9) == R::INVALID && Settings::select(9, 0) == R::INVALID, "indices");
 
-    printf("Bobine armee : aucune ecriture\n");
+    printf("Coil armee : aucune ecriture\n");
     arm(0);
     CHECK(Settings::save(1, p) == R::ARMED && Settings::select(1, 1) == R::ARMED && Settings::remove(1) == R::ARMED, "ecriture");
     Safety::disarm(0);
@@ -349,13 +349,13 @@ int main()
     printf("Noms des bobines\n");
     {
         memset(flash, 0xff, sizeof(flash)); Store::init(); Settings::init();
-        CHECK(!strcmp(Settings::coilName(0), "Bobine 1") && !strcmp(Settings::coilName(5), "Bobine 6"), "par defaut");
-        CHECK(Settings::saveCoilName(2, "ROUGE") == R::OK && Settings::init() && !strcmp(Settings::coilName(2), "ROUGE") && !strcmp(Settings::coilName(1), "Bobine 2"), "nommee, relue");
+        CHECK(!strcmp(Settings::coilName(0), "Coil 1") && !strcmp(Settings::coilName(5), "Coil 6"), "par defaut");
+        CHECK(Settings::saveCoilName(2, "ROUGE") == R::OK && Settings::init() && !strcmp(Settings::coilName(2), "ROUGE") && !strcmp(Settings::coilName(1), "Coil 2"), "nommee, relue");
         CHECK(Settings::saveCoilName(2, "ABCDEFGHIJKLMNOPQ") == R::INVALID && !strcmp(Settings::coilName(2), "ROUGE"), "trop long");
         CHECK(Settings::saveCoilName(6, "X") == R::INVALID && Settings::saveCoilName(1, "a\"b") == R::INVALID, "refus");
         arm(0); CHECK(Settings::saveCoilName(2, "VERTE") == R::ARMED && !strcmp(Settings::coilName(2), "ROUGE"), "bobine armee"); Safety::disarm(0);
-        CHECK(Settings::saveCoilName(2, "") == R::OK && !strcmp(Settings::coilName(2), "Bobine 3"), "retour au nom par defaut");
-        CHECK(Settings::saveCoilName(3, "Bobine 4") == R::OK && !strcmp(Settings::coilName(3), "Bobine 4"), "nom par defaut tape");
+        CHECK(Settings::saveCoilName(2, "") == R::OK && !strcmp(Settings::coilName(2), "Coil 3"), "retour au nom par defaut");
+        CHECK(Settings::saveCoilName(3, "Coil 4") == R::OK && !strcmp(Settings::coilName(3), "Coil 4"), "nom par defaut tape");
     }
     printf("Palette (format 7) ; format 6 -> 7\n");
     {

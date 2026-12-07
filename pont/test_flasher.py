@@ -116,13 +116,13 @@ try:
         flasher.update("COM9", big, tpath, backups, log=lambda t: None, run=b.run)
         check(False, "trop grand accepte")
     except flasher.UpdateError as e:
-        check("trop grand" in str(e), str(e))
+        check("too large" in str(e), str(e))
     b = FakeBoard(table, mac=None)
     try:
         flasher.update("COM9", app, tpath, backups, log=lambda t: None, run=b.run)
         check(False, "sans carte")
     except flasher.UpdateError as e:
-        check("introuvable" in str(e) and "write-flash" not in b.cmds, str(e))
+        check("not found" in str(e) and "write-flash" not in b.cmds, str(e))
 
     print("Ecriture qui ne se relit pas : erreur")
     b = FakeBoard(table)
@@ -140,7 +140,7 @@ try:
         flasher.update("COM9", app, tpath, os.path.join(tmp, "s3"), log=lambda t: None, run=blank.run)
         check(False, "carte neuve acceptee")
     except flasher.TableMismatch as e:
-        check("installation complète" in str(e), str(e))
+        check("full installation" in str(e), str(e))
     files = {}
     for k, n in (("bootloader", 25000), ("boot_app0", 8192), ("midi", 300000)):
         files[k] = os.path.join(tmp, k + ".bin")
@@ -164,13 +164,13 @@ try:
         flasher.install("COM9", files, os.path.join(tmp, "s6"), log=lambda t: None, run=small.run)
         check(False, "flash 2 Mo acceptee")
     except flasher.UpdateError as e:
-        check("4 Mo" in str(e) and "write-flash" not in small.cmds and "read-flash" not in small.cmds, str(e))
+        check("4 MB" in str(e) and "write-flash" not in small.cmds and "read-flash" not in small.cmds, str(e))
     bigmidi = os.path.join(tmp, "bigmidi.bin"); open(bigmidi, "wb").write(b"\0" * (flasher.MIDI_MAX + 1))
     try:
         flasher.install("COM9", dict(files, midi=bigmidi), os.path.join(tmp, "s7"), log=lambda t: None, run=FakeBoard(table).run)
         check(False, "memoire MIDI trop grande acceptee")
     except flasher.UpdateError as e:
-        check("incohérents" in str(e), str(e))
+        check("inconsistent" in str(e), str(e))
 
     print("Version lue dans l'image")
     check(flasher.image_version(b"xx Thunder Link 1.6.83+ par @CreatyBin") == "1.6.83+" and flasher.image_version(b"rien") == "?", "version")

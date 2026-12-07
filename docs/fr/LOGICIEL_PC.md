@@ -1,6 +1,6 @@
 # Logiciel PC : pont MIDI et mise à jour du boîtier
 
-Le dossier [`pont/`](../pont) contient le logiciel Windows **Thunder Link** (`pont_midi.py`, construit en
+Le dossier [`pont/`](../../pont) contient le logiciel Windows **Thunder Link** (`pont_midi.py`, construit en
 `ThunderLink.exe`). Il fait deux choses :
 
 - **Pont MIDI** : il crée une sortie MIDI « Thunder Link » que votre logiciel de musique voit comme un

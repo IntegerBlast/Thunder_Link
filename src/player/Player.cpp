@@ -107,14 +107,14 @@ static void scan()
         {
             free(sdNames); free(sdPaths);
             sdNames = nullptr; sdPaths = nullptr;
-            trouble = "Mémoire insuffisante";
+            trouble = "Not enough memory";
             cardState = Player::NO_CARD;
             return;
         }
     }
     if (!SD.begin(PIN_SD_CS, spi, 10000000, "/sd", 2))
     {
-        trouble = memCount ? "" : "Pas de carte SD";
+        trouble = memCount ? "" : "No SD card";
         unmount();
         return;
     }
@@ -147,7 +147,7 @@ static void scan()
         }
     }
     sdCount = k;
-    trouble = (k || memCount) ? "" : "Aucun fichier .mid";
+    trouble = (k || memCount) ? "" : "No .mid file";
     cardState = Player::READY;
 }
 
@@ -167,7 +167,7 @@ static void startFile(uint32_t i)
         fileSource.f = SD.open(sdPaths[i - memCount]);
         if (!fileSource.f)
         {
-            trouble = "Carte retirée ?";
+            trouble = "Card removed?";
             unmount();
             return;
         }
@@ -179,7 +179,7 @@ static void startFile(uint32_t i)
     }
     if (!core.start(src, esp_timer_get_time()))
     {
-        trouble = core.error() == Smf::READ ? "Lecture impossible" : "Fichier MIDI non reconnu";
+        trouble = core.error() == Smf::READ ? "Cannot play" : "MIDI file not recognized";
         return;
     }
     trouble = "";
@@ -204,13 +204,13 @@ static void playerTask(void*)
             case R_PAUSE:  core.pause(now); break;
             case R_RESUME:
                 if (Engine::isRunning(Engine::MIDI)) core.resume(now);
-                else trouble = "Lancer le mode MIDI d'abord";
+                else trouble = "Start MIDI mode first";
                 break;
             case R_STOP:   core.stop(); playing = -1; break;
             case R_SEEK:
                 if (!core.seek((int64_t) reqSeekS * 1000000, esp_timer_get_time(), letGo) && core.state() == PlayerCore::FAILED)
                 {
-                    trouble = "Lecture impossible";
+                    trouble = "Cannot play";
                 }
                 break;
             default: break;
@@ -227,19 +227,19 @@ static void playerTask(void*)
         if (core.state() == PlayerCore::PLAYING && !Engine::isRunning(Engine::MIDI))
         {
             core.pause(now);
-            trouble = "En pause : mode MIDI arrêté";
+            trouble = "Paused: MIDI mode stopped";
         }
         core.produce(now);
         if (core.state() == PlayerCore::FAILED && playing >= 0)
         {
             if (playing >= (int) memCount)
             {
-                trouble = "Carte retirée ?";
+                trouble = "Card removed?";
                 unmount();
             }
             else
             {
-                trouble = "Mémoire illisible";
+                trouble = "Memory unreadable";
             }
             playing = -1;
         }

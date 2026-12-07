@@ -125,7 +125,7 @@ static esp_err_t onLogin(httpd_req_t* r)
     switch (auth.login(body, n < 0 ? 0 : (size_t) n, esp_timer_get_time()))
     {
         case WebAuth::OK:     return sendText(r, "200 OK", auth.sessionToken());
-        case WebAuth::LOCKED: return sendText(r, "429 Too Many Requests", "attendre 30 s");
+        case WebAuth::LOCKED: return sendText(r, "429 Too Many Requests", "wait 30 s");
         default:              return sendText(r, "403 Forbidden", "code");
     }
 }

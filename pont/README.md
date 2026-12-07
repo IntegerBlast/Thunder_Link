@@ -1,25 +1,25 @@
-# Pont MIDI et mise à jour du boîtier
+# MIDI bridge and interrupter update
 
-Logiciel Windows **Thunder Link** : crée la sortie MIDI « Thunder Link » et l'envoie à la carte par USB
-(remplace Hairless MIDI et loopMIDI), et met à jour le programme du boîtier.
+**Thunder Link** Windows program: creates the "Thunder Link" MIDI output and sends it to the board over USB
+(replaces Hairless MIDI and loopMIDI), and updates the interrupter's firmware.
 
-Documentation complète : [`docs/LOGICIEL_PC.md`](../docs/LOGICIEL_PC.md).
+Full documentation: [`docs/PC_SOFTWARE.md`](../docs/PC_SOFTWARE.md).
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `pont_midi.py` | Fenêtre (tkinter) : pont MIDI, bouton METTRE À JOUR LE BOÎTIER |
-| `pont_core.py` | Entrées MIDI (python-rtmidi), sortie virtuelle (teVirtualMIDI), port série |
-| `flasher.py` | Mise à jour et installation complète par esptool (sauvegarde, écriture, relecture) |
-| `driver.py` | Détection du pilote teVirtualMIDI, installation de loopMIDI (empreinte et signature vérifiées) |
-| `build.py` | Construit `dist/ThunderLink.exe` (PyInstaller) |
-| `test_pont.py`, `test_flasher.py` | Essais sans carte |
+| `pont_midi.py` | Window (tkinter): MIDI bridge, UPDATE THE INTERRUPTER button |
+| `pont_core.py` | MIDI inputs (python-rtmidi), virtual output (teVirtualMIDI), serial port |
+| `flasher.py` | Update and full installation with esptool (backup, writing, verification) |
+| `driver.py` | Detection of the teVirtualMIDI driver, loopMIDI installation (hash and signature checked) |
+| `build.py` | Builds `dist/ThunderLink.exe` (PyInstaller) |
+| `test_pont.py`, `test_flasher.py` | Tests without a board |
 
 ```
-pip install python-rtmidi pyserial esptool        # lancer depuis les sources : python pont_midi.py
-pip install pyinstaller                           # exe à publier : python build.py --public
+pip install python-rtmidi pyserial esptool        # run from the sources: python pont_midi.py
+pip install pyinstaller                           # exe to publish: python build.py --public
 ```
 
-`python build.py --public` : exe à distribuer, sans l'installateur de loopMIDI (l'utilisateur l'installe
-lui-même), mémoire MIDI des titres du domaine public (`firmware/midi_public.bin`, sinon vide), refusé si le programme du boîtier a l'arrêt d'urgence désactivé.
-`python build.py` seul embarque l'installateur de loopMIDI et `firmware/midi_memoire.bin` :
-**usage personnel, ne pas redistribuer**.
+`python build.py --public`: exe to distribute, without the loopMIDI installer (the user installs it
+themselves), MIDI memory with the public domain titles (`firmware/midi_public.bin`, otherwise empty), refused if the interrupter firmware has the emergency stop disabled.
+`python build.py` alone embeds the loopMIDI installer and `firmware/midi_memoire.bin`:
+**personal use, do not redistribute**.
