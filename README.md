@@ -114,6 +114,8 @@ pilote les deux à la fois. La forme du tir et ses valeurs reprennent le génér
 1.8.172+ : la ligne de diagnostic « TIRS … » a été retirée depuis ; arrêt d'urgence physique pas encore câblé sur ce
 prototype, « E-STOP DÉSACTIVÉ »).*
 
+**▶ [Vidéo d'un essai sur YouTube](https://youtu.be/UjSodGeG3q0)**
+
 <p align="center">
   <img src="docs/images/qcw.png" alt="Page QCW : forme du tir (buck en orange, ontime en dessous), cinq faders WICK, ONTIME, AMPLITUDE, DESCENTE, TIRS/S, bouton TIR et branchements" width="70%">
 </p>
