@@ -27,6 +27,29 @@ Chaque bobine a en plus les limites de son **profil** (ontime min et max, offtim
 ramenées sous ces plafonds. Le duty est contrôlé sur une **fenêtre glissante** : sur n'importe quelle durée de
 100 ms, l'ontime total ne dépasse pas le duty maximal. Au-delà, l'ontime est réduit (duty affiché en jaune).
 
+**Mode QCW**
+
+En mode QCW (PARAMÈTRES > MODE > QCW), la bobine QCW a ses propres plafonds, à la place de ceux ci-dessus et des
+profils (`src/Config.h`, vérifiés au départ de chaque tir) :
+
+| Plafond QCW | Valeur |
+|---|---|
+| Ontime d'un tir | 23,6 ms |
+| Montée de la rampe | 18 ms |
+| Crête du buck (WICK + AMPLITUDE) | 253 / 255 |
+| WICK | 50 / 255 |
+| Écart entre deux tirs | 40 ms au moins (25 tirs par seconde) |
+
+- **Les profils ne s'appliquent pas à la QCW** : un tir dure des millisecondes, bien au-delà du plafond de
+  1000 µs des autres bobines. Choisir WICK, AMPLITUDE et ONTIME d'après son buck et son pont, en commençant bas
+  (AMPLITUDE vaut 0 à l'allumage).
+- Il faut armer la QCW sur l'écran ; la sortie du buck (bobine 3) ne s'arme jamais. Changer de mode exige des
+  bobines désarmées.
+- Désarmer ou toute cause d'arrêt coupe **les deux sorties aussitôt**, même en plein tir.
+- Le PWM du buck part par morceaux d'environ 2 ms, remis seulement tant que la QCW est armée : si le programme
+  s'arrête, le buck retombe à 0 au plus tard à la fin du morceau. Un tir qui ne se termine pas est arrêté par un
+  filet de sécurité (broches à 0) 20 ms après sa fin la plus tardive possible (`src/engine/Qcw.h`).
+
 La sortie elle-même (`src/engine/Output.cpp`) refait les contrôles en dernier : tout ontime au-dessus du
 plafond est ramené au plafond, et l'offtime minimal est toujours respecté.
 

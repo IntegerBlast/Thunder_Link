@@ -108,7 +108,8 @@ void IRAM_ATTR RMTOut::isr(void* arg)
     RMT.int_clr.val = status;
     for (uint32_t channel = 0; channel < CHANNELS; channel++)
     {
-        if ((status & (1u << (channel * 3))) && callbacks[channel])
+        // Fin d'envoi, ou erreur sur un canal qui l'a activee (QCW) : le morceau est fini.
+        if ((status & (5u << (channel * 3))) && callbacks[channel])
         {
             callbacks[channel](args[channel]);
         }

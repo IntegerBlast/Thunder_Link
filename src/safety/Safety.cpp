@@ -1,5 +1,6 @@
 #include "Safety.h"
 #include "../engine/Output.h"
+#include "../engine/Qcw.h"
 #include "../hal/RMTOut.h"
 #include "freertos/FreeRTOS.h"
 #include "esp_attr.h"
@@ -8,6 +9,7 @@ volatile uint32_t Safety::armed      = 0;
 volatile uint32_t Safety::usable = (1u << COIL_COUNT) - 1;
 volatile uint32_t Safety::tripped    = 0;
 volatile uint32_t Safety::conditions = 0;
+volatile bool Safety::qcw = false;
 std::atomic<uint32_t> Safety::screenUS{0};
 std::atomic<uint32_t> Safety::engineUS{0};
 std::atomic<bool> Safety::screenSeen{false};
@@ -38,6 +40,8 @@ void IRAM_ATTR Safety::trip(uint32_t cause)
     {
         RMTOut::forceLow(i);
     }
+    RMTOut::forceLow(Qcw::CH_ON);
+    RMTOut::forceLow(Qcw::CH_BUCK);
     portEXIT_CRITICAL_SAFE(&safetyMux);
 }
 
@@ -100,9 +104,9 @@ Safety::ArmResult Safety::arm(uint32_t coil)
     {
         return ArmResult::NOT_READY;
     }
-    if (!((usable >> coil) & 1))
+    if (!((usable >> coil) & 1) || (qcw && coil == Qcw::BUCK_COIL))
     {
-        return ArmResult::UNUSED; // bobine hors service (PARAMETRES > BOBINES)
+        return ArmResult::UNUSED; // bobine hors service (PARAMETRES > BOBINES), ou sortie du buck QCW
     }
     ArmResult r = ArmResult::OK;
     portENTER_CRITICAL_SAFE(&safetyMux);
@@ -118,14 +122,18 @@ Safety::ArmResult Safety::arm(uint32_t coil)
     {
         r = ArmResult::OK;
     }
-    else if (!Output::all[coil].idle())
+    else if (!Output::all[coil].idle() || (qcw && coil == Qcw::COIL && !Qcw::idle()))
     {
         // Une sequence interrompue se termine encore (broche coupee).
         r = ArmResult::BUSY;
     }
     else
     {
-        RMTOut::connect(coil);
+        // QCW : les broches restent a 0 jusqu'au depart d'un tir (startQcw).
+        if (!(qcw && coil == Qcw::COIL))
+        {
+            RMTOut::connect(coil);
+        }
         armed = armed | (1u << coil);
     }
     portEXIT_CRITICAL_SAFE(&safetyMux);
@@ -164,6 +172,9 @@ bool Safety::route(const uint8_t* output)
             outputs[c] = output[c];
             RMTOut::setPin(c, PIN_OUTPUTS[output[c]]);
         }
+        // QCW : sorties de la bobine 2 (ontime) et de la bobine 3 (buck).
+        RMTOut::setPin(Qcw::CH_ON, PIN_OUTPUTS[output[Qcw::COIL]]);
+        RMTOut::setPin(Qcw::CH_BUCK, PIN_OUTPUTS[output[Qcw::BUCK_COIL]]);
         ok = true;
     }
     portEXIT_CRITICAL_SAFE(&safetyMux);
@@ -179,5 +190,43 @@ void Safety::disarm(uint32_t coil)
     portENTER_CRITICAL_SAFE(&safetyMux);
     armed = armed & ~(1u << coil);
     RMTOut::forceLow(coil);
+    if (qcw && (coil == Qcw::COIL || coil == Qcw::BUCK_COIL))
+    {
+        RMTOut::forceLow(Qcw::CH_ON);
+        RMTOut::forceLow(Qcw::CH_BUCK);
+    }
     portEXIT_CRITICAL_SAFE(&safetyMux);
+}
+
+bool Safety::setQcw(bool on)
+{
+    bool ok = false;
+    portENTER_CRITICAL_SAFE(&safetyMux);
+    if (!armed)
+    {
+        qcw = on;
+        RMTOut::forceLow(Qcw::CH_ON);
+        RMTOut::forceLow(Qcw::CH_BUCK);
+        RMTOut::forceLow(Qcw::COIL);
+        RMTOut::forceLow(Qcw::BUCK_COIL);
+        ok = true;
+    }
+    portEXIT_CRITICAL_SAFE(&safetyMux);
+    return ok;
+}
+
+bool Safety::startQcw(RMTOut::Sequence& on, RMTOut::Sequence& buck)
+{
+    bool ok = false;
+    portENTER_CRITICAL_SAFE(&safetyMux);
+    if (qcw && isArmed(Qcw::COIL) && !tripped && !conditions)
+    {
+        RMTOut::connect(Qcw::CH_ON);
+        RMTOut::connect(Qcw::CH_BUCK);
+        RMTOut::start(Qcw::CH_ON, on);
+        RMTOut::start(Qcw::CH_BUCK, buck);
+        ok = true;
+    }
+    portEXIT_CRITICAL_SAFE(&safetyMux);
+    return ok;
 }

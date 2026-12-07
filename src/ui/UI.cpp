@@ -42,7 +42,11 @@ static constexpr uint16_t REDGLOW = rgb(0x6B0000); // halo des bobines desarmees
 static constexpr uint16_t VIOLET = rgb(0x9B5CFF), VIOGLOW = rgb(0x3A1F66); // bobine qui joue (page MIDI)
 
 static const char* const SIGNATURE = SIGNATURE_TEXT;
-static const char* const TITLES[]  = {"THUNDER LINK", "TRANSIENT", "BOBINES", "PROFILS", "PROFIL", "SAISIE", "MIDI", "CANAUX", "ENVELOPPES", "ENVELOPPE", "CANAUX", "WI-FI", "RÉSEAUX", "LECTEUR", "LETTRES", "MORCEAU", "PARAMÈTRES MIDI", "PISTES", "PARAMÈTRES", "CANAL", "COULEURS", "AIDE", "NOUVELLE ENVELOPPE", "SORTIE"};
+static const char* const TITLES[]  = {"THUNDER LINK", "TRANSIENT", "BOBINES", "PROFILS", "PROFIL", "SAISIE", "MIDI", "CANAUX", "ENVELOPPES", "ENVELOPPE", "CANAUX", "WI-FI", "RÉSEAUX", "LECTEUR", "LETTRES", "MORCEAU", "PARAMÈTRES MIDI", "PISTES", "PARAMÈTRES", "CANAL", "COULEURS", "AIDE", "NOUVELLE ENVELOPPE", "SORTIE", "QCW"};
+static_assert(sizeof(TITLES) / sizeof(TITLES[0]) == UI::PAGE_COUNT, "un titre par page");
+// ONTIME : le fader regle la rampe, la valeur affichee est l'ontime qui en decoule.
+static const char* const QCW_NAME[5] = {"WICK", "ONTIME", "AMPLITUDE", "DESCENTE", "TIRS/S"};
+static const char* modeName(Engine::Mode m) { return m == Engine::MIDI ? "MIDI" : m == Engine::QCW ? "QCW" : "TRANSIENT"; }
 static const char* const HOME[]    = {"TRANSIENT", "MIDI", "LECTEUR", "PARAMÈTRES"};
 static const char* const SETUP_ITEMS[] = {"BOBINES", "PROFILS", "WI-FI", "COULEURS", "CÂBLAGE", "DOCUMENTATION"};
 static const char* const FIELDNAME[] = {"NOM", "ONTIME MIN", "ONTIME MAX", "OFFTIME MIN", "DUTY MAX", "VOIX MAX", "CANAUX"};
@@ -106,14 +110,23 @@ UI::Rect UI::targetRect()     { return {186, 390, 262, 48}; }
 // Page MIDI : grand curseur d'ontime ; canaux et lecteur ; le reste derriere l'engrenage.
 UI::Rect UI::midiTrackRect()  { return {36, 114, 602, 36}; }
 bool UI::proLayout = false;
-UI::Rect UI::channelsRect()   { return proLayout ? Rect{16, 390, 140, 48} : Rect{16, 158, 208, 40}; }
+bool UI::qcwLayout = false;
+UI::Rect UI::qcwGraphRect()      { return {16, 70, 642, 112}; }
+// Cinq faders de 16 a 456 (largeurs selon le nom : AMPLITUDE et DESCENTE sont les plus longs).
+static const int16_t QCW_FX[5] = {16, 94, 180, 276, 368}, QCW_FW[5] = {78, 86, 96, 92, 88};
+UI::Rect UI::qcwFaderRect(int k) { return {QCW_FX[k], 188, QCW_FW[k], 140}; }
+UI::Rect UI::qcwValueRect(int k) { return {QCW_FX[k] + 2, 304, QCW_FW[k] - 4, 24}; }
+UI::Rect UI::qcwShotRect()       { return {236, 390, 210, 48}; }
+UI::Rect UI::qcwCoilRect()       { return {16, 334, 206, 42}; }
+// Bobines qu'on peut armer : celles en service, sauf la sortie du buck en QCW.
+static uint32_t usableCoils() { return ((1u << NC) - 1) & ~(UI::qcwLayout ? 1u << Qcw::BUCK_COIL : 0u); }UI::Rect UI::channelsRect()   { return proLayout ? Rect{16, 390, 140, 48} : Rect{16, 158, 208, 40}; }
 UI::Rect UI::playerLinkRect() { return proLayout ? Rect{162, 390, 140, 48} : Rect{232, 158, 208, 40}; }
 UI::Rect UI::gearRect()       { return proLayout ? Rect{308, 390, 142, 48} : Rect{448, 158, 210, 40}; } // ENVELOPPES
 // Tableau pro, facon table de mixage : faders, puis les interrupteurs en dessous.
 UI::Rect UI::proFaderRect(int k) { return {16 + k * 107, 176, 107, 156}; }
 UI::Rect UI::proLiveSwitch()  { return {16, 338, 316, 46}; }
 UI::Rect UI::proTargetSwitch() { return {342, 338, 316, 46}; }
-UI::Rect UI::midiModeRect(int k) { return {224 + k * 222, 360, 212, 64}; }
+UI::Rect UI::midiModeRect(int k) { return {224 + k * 146, 360, 138, 64}; }
 UI::Rect UI::autoRect()       { return {324, 390, 126, 48}; }
 UI::Rect UI::newEnvRect()         { return {16, 390, 300, 48}; }
 UI::Rect UI::envCoilRect(int c)   { return {16 + c * 107, 392, 102, 46}; }
@@ -255,7 +268,11 @@ void UI::begin(Port* port)
     assignMask = 0;
     syncCoilEnvs();
     NC = (int) Settings::coilCount();
-    Safety::setUsable((1u << NC) - 1);
+    qcwLayout = Settings::qcw();
+    Safety::setQcw(qcwLayout); // au demarrage : tout est desarme
+    Safety::setUsable(usableCoils());
+    qp = QcwParams();
+    qcwK = -1;
     theme = (int) Settings::theme() < PALETTE_COUNT ? (int) Settings::theme() : 0;
     pal = &PALETTES[theme];
     themeDirty = false;
@@ -264,6 +281,7 @@ void UI::begin(Port* port)
     plDirty = false;
     Engine::setTransient(p);
     Engine::setNoteLevel(0);
+    Engine::setQcw(qp);
     pushed = mc;
     Engine::setMidi(mc);
     invalidate();
@@ -413,6 +431,7 @@ void UI::release()
     dragList = false;
     knobK    = -1;
     proK     = -1;
+    qcwK     = -1;
     seekS    = -1;
     pressed  = false;
     holdCoil = dragRow = stepR = -1;
@@ -503,12 +522,13 @@ void UI::touch(const Screen::Touch& t, int64_t nowUS)
             switch (i)
             {
                 case 0: go(TRANSIENT); break;
-                case 1: go(MIDI); break;
+                case 1: go(qcwLayout ? QCW : MIDI); break; // mode QCW : la tuile MIDI devient QCW
                 case 2: openPlayer(); break;
                 case 3: go(SETUP); break;
                 case 4: // tuile ETAT : marche / arret du dernier mode
                     if (Engine::isRunning()) Engine::stop();
-                    else if (!Engine::start(Engine::mode())) say("Acquitter l'arrêt d'abord", nowUS);
+                    // Dernier mode QCW mais mode QCW quitte depuis : Transient.
+                    else if (!Engine::start(Engine::mode() == Engine::QCW && !qcwLayout ? Engine::TRANSIENT : Engine::mode())) say("Acquitter l'arrêt d'abord", nowUS);
                     break;
                 case 5: // arret d'urgence : coupe et desarme tout, acquit a l'ecran
                     Safety::trip(Safety::SCREEN_STOP);
@@ -521,18 +541,11 @@ void UI::touch(const Screen::Touch& t, int64_t nowUS)
     }
     if (page == SETUP)
     {
-        for (int k = 0; k < 2; k++)
+        for (int k = 0; k < 3; k++)
         {
             if (midiModeRect(k).has(px, py))
             {
-                if (proLayout != (k == 1))
-                {
-                    // Tout de suite ; enregistre seul, bobines desarmees.
-                    proLayout = k == 1;
-                    proDirty = true;
-                    proChangedUS = nowUS;
-                }
-                say(proLayout ? "Tableau MIDI : PRO" : "Tableau MIDI : SIMPLE", nowUS);
+                setDashboard((uint32_t) k, nowUS);
                 return;
             }
         }
@@ -599,6 +612,7 @@ void UI::touch(const Screen::Touch& t, int64_t nowUS)
     {
         case COILS: touchCoils(nowUS); return;
         case OUTPICK: touchOutPick(nowUS); return;
+        case QCW:     touchQcw(nowUS); return;
         case LIST:  touchList(nowUS);  return;
         case EDIT:  touchEdit(nowUS);  return;
         case KEYS:  touchKeys(nowUS);  return;
@@ -818,7 +832,7 @@ void UI::touchCoils(int64_t nowUS)
             return;
         }
         NC = n;
-        Safety::setUsable((1u << NC) - 1);
+        Safety::setUsable(usableCoils());
         if (target >= NC) target = -1;
         say(n == 4 ? "4 bobines en service" : "6 bobines en service", nowUS);
         invalidate();
@@ -1610,6 +1624,11 @@ void UI::hold(int64_t nowUS)
         if (page == PLAYER) scrollTo(y);
         return;
     }
+    if (qcwK >= 0)
+    {
+        if (page == QCW) qcwFaderTo(y);
+        return;
+    }
     if (proK >= 0)
     {
         if (page == MIDI) proFaderTo(y);
@@ -1676,7 +1695,7 @@ void UI::hold(int64_t nowUS)
                 case Safety::ArmResult::TRIPPED:   say("Acquitter l'arrêt d'abord", nowUS); break;
                 case Safety::ArmResult::NOT_READY: say("Surveillance non prête", nowUS); break;
                 case Safety::ArmResult::BUSY:      say("Réessayer", nowUS); break;
-                case Safety::ArmResult::UNUSED:    say("Bobine hors service", nowUS); break;
+                case Safety::ArmResult::UNUSED:    say(qcwLayout && holdCoil == (int) Qcw::BUCK_COIL ? "Sortie du buck de la QCW" : "Bobine hors service", nowUS); break;
             }
             release();
         }
@@ -1716,6 +1735,7 @@ uint32_t UI::signature(int z, int64_t nowUS)
         h = mix(h, page == MIDI ? shownHz[c] : 0);
         h = mix(h, page != TRANSIENT && page != MIDI ? shownNotes[c] : 0); // notes sous les bobines (menu, bobines)
         h = mix(h, page == MIDI && ((lampLit >> c) & 1));
+        h = mix(h, qcwLayout); // sortie du buck : BUCK QCW
         return mix(mix(mix(h, Safety::isArmed(c)), holdCoil == c ? 1 + holdPct / 10 : 0), dutyPerm[c]);
     }
     if (z >= Z_BODY)
@@ -1760,7 +1780,13 @@ uint32_t UI::signature(int z, int64_t nowUS)
         }
         else if (page == SETUP)
         {
-            h = mix(h, proLayout);
+            h = mix(mix(h, proLayout), qcwLayout);
+        }
+        else if (page == QCW)
+        {
+            h = mix(mix(mix(mix(mix(h, qp.wick), qp.amplitude), qp.onTimeUS), qp.bps), qp.downPct);
+            if (i < 5) h = mix(h, qcwK == i);
+            if (i == 6) h = mix(mix(h, Safety::outputOf(Qcw::COIL)), Safety::outputOf(Qcw::BUCK_COIL));
         }
         else if (page == WIFI)
         {
@@ -1939,6 +1965,12 @@ void UI::drawCoil(int c)
         screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, WARN, BG, armed ? "DÉSARMER" : "MAINTENIR");
         return;
     }
+    if (page == QCW)
+    {
+        screen.fill(r.x, r.y + r.h + 4, r.w, 8, BG);
+        screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, armed ? ORANGE : DANGER, BG, armed ? "ARMÉE" : "APPUI LONG : ARMER");
+        return;
+    }
     const CoilLimits& l = Output::all[c].limits();
     uint32_t d = dutyPerm[c];
     int w = l.maxDutyPerm ? (int) (r.w * d / l.maxDutyPerm) : 0;
@@ -1980,6 +2012,11 @@ void UI::drawCoil(int c)
         screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, armed ? ORANGE : DANGER, BG, s);
         return;
     }
+    if (qcwLayout && c == (int) Qcw::BUCK_COIL)
+    {
+        screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, MUTED, BG, "BUCK QCW"); // sortie du buck : jamais armee
+        return;
+    }
     screen.text(r.x, r.y + r.h + 14, r.w, 24, SMALL, DANGER, BG, armed ? "" : "DÉSARMÉE");
 }
 
@@ -2016,7 +2053,7 @@ void UI::drawLamp(int c)
     Rect r = coilBox(c);
     bool armed = Safety::isArmed(c), lit2 = (lampLit >> c) & 1;
     char s[24];
-    snprintf(s, sizeof(s), "%d", c + 1);
+    snprintf(s, sizeof(s), page == QCW ? "QCW" : "%d", c + 1);
     // Armee : verte et pleine ; qui joue : cyan (page MIDI : violette, avec une jauge
     // de l'ontime reel a la place du numero). Desarmee : rouge, pleine quand une note
     // lui arrive (page MIDI ; elle ne tire pas pour autant).
@@ -2227,7 +2264,7 @@ void UI::drawStateTile(const Rect& r, int step)
     if (step == 0)
     {
         screen.fill(r.x, r.y, r.w, r.h, BG);
-        snprintf(s, sizeof(s), "%s  %s", Engine::mode() == Engine::MIDI ? "MIDI" : "TRANSIENT", trip ? "ARRÊT" : run ? "EN MARCHE" : "ARRÊTÉ");
+        snprintf(s, sizeof(s), "%s  %s", modeName(Engine::mode()), trip ? "ARRÊT" : run ? "EN MARCHE" : "ARRÊTÉ");
         screen.text(r.x + 2, r.y + 4, r.w - 4, 24, SMALL, trip ? DANGER : run ? ACCENT : MUTED, BG, s);
         screen.text(r.x + 2, r.y + 104, 66, 22, SMALL, MUTED, BG, "charge");
         screen.text(r.x + r.w - 68, r.y + 104, 66, 22, SMALL, MUTED, BG, "armées");
@@ -4617,7 +4654,7 @@ bool UI::drawZone(int z, int64_t)
         {
             int n = __builtin_popcount(Safety::armedMask());
             bool run = Engine::isRunning();
-            const char* mode = Engine::mode() == Engine::MIDI ? "MIDI" : "TRANSIENT";
+            const char* mode = modeName(Engine::mode());
             Player::State st = Player::state();
             if (Player::current() >= 0 && (st == Player::PLAYING || st == Player::PAUSED))
             {
@@ -4643,9 +4680,9 @@ bool UI::drawZone(int z, int64_t)
     }
     if (z >= Z_LAMP && z < Z_BODY)
     {
-        if (z - Z_LAMP >= NC)
+        if (z - Z_LAMP >= NC || (page == QCW && z - Z_LAMP != (int) Qcw::COIL))
         {
-            return true; // hors service : rien (l'ecran a ete efface au changement)
+            return true; // hors service : rien (l'ecran a ete efface au changement) ; page QCW : la QCW seule
         }
         if (page == MIDI)
         {
@@ -4659,7 +4696,7 @@ bool UI::drawZone(int z, int64_t)
     }
     if (z >= Z_COIL && z < Z_LAMP)
     {
-        if (z - Z_COIL >= NC)
+        if (z - Z_COIL >= NC || (page == QCW && z - Z_COIL != (int) Qcw::COIL))
         {
             return true;
         }
@@ -4680,7 +4717,7 @@ bool UI::drawZone(int z, int64_t)
         if (i < 4)
         {
             Rect r = homeRect(i);
-            screen.text(r.x, r.y, r.w, r.h, BIG, ACCENT, BG, HOME[i]);
+            screen.text(r.x, r.y, r.w, r.h, BIG, ACCENT, BG, i == 1 && qcwLayout ? "QCW" : HOME[i]);
             neon(r, ACCENT, GLOW);
         }
         else if (i == 4)
@@ -4733,9 +4770,9 @@ bool UI::drawZone(int z, int64_t)
         }
         if (i == 6)
         {
-            screen.text(16, 360, 200, 64, SMALL, MUTED, BG, "TABLEAU MIDI", false);
-            button(midiModeRect(0), "SIMPLE", !proLayout);
-            button(midiModeRect(1), "PRO", proLayout);
+            screen.text(16, 360, 200, 64, SMALL, MUTED, BG, "MODE", false);
+            const char* const label[3] = {"SIMPLE", "PRO", "QCW"};
+            for (int k = 0; k < 3; k++) button(midiModeRect(k), label[k], dashboard() == (uint32_t) k, fits(midiModeRect(k), label[k]));
         }
         return true;
     }
@@ -4755,6 +4792,7 @@ bool UI::drawZone(int z, int64_t)
     if (page == TRACKS) return drawTracks(i);
     if (page == TRACKCH) return drawTrackChannel(i);
     if (page == OUTPICK) return drawOutPick(i);
+    if (page == QCW) return drawQcw(i);
     if (page == COILS)
     {
         if (i <= NC)
@@ -4878,7 +4916,8 @@ void UI::loop(int64_t nowUS)
     uint32_t lamp = 0;
     for (uint32_t c = 0; c < COIL_COUNT; c++)
     {
-        uint32_t f = Output::all[c].stats().fired;
+        // QCW : ses tirs allument sa bobine (Qcw::COIL).
+        uint32_t f = Output::all[c].stats().fired + (qcwLayout && c == Qcw::COIL ? Qcw::shots() : 0);
         if (f != lastFired[c])
         {
             lastFired[c] = f;
@@ -4921,7 +4960,7 @@ void UI::loop(int64_t nowUS)
     // Tableau MIDI simple / pro : enregistre seul, bobines desarmees.
     if (proDirty && nowUS - proChangedUS > MIDI_SAVE_US && !Safety::armedMask())
     {
-        Settings::Result r = Settings::saveMidiPro(proLayout);
+        Settings::Result r = Settings::saveDashboard(dashboard());
         if (r == Settings::Result::OK) proDirty = false;
         else
         {
@@ -4999,7 +5038,7 @@ void UI::loop(int64_t nowUS)
     {
         for (uint32_t c = 0; c < COIL_COUNT; c++)
         {
-            uint32_t sum = Output::all[c].stats().ontimeSumUS, n = Output::all[c].stats().fired;
+            uint32_t sum = Output::all[c].stats().ontimeSumUS + (qcwLayout && c == Qcw::COIL ? Qcw::onSumUS() : 0), n = Output::all[c].stats().fired;
             dutyPerm[c] = (uint32_t) ((uint64_t) (sum - lastSum[c]) * 1000 / (uint64_t) (nowUS - dutyUS));
             // Jauge : duty reel par rapport a la limite de duty de la bobine (par pas de 5 %).
             uint32_t mx = Output::all[c].limits().maxDutyPerm;
@@ -5016,4 +5055,177 @@ void UI::loop(int64_t nowUS)
     }
     blink = (nowUS / 600000) & 1;
     draw(nowUS);
+}
+
+// ------------------------------------------------------------------ QCW
+// PARAMETRES > MODE : SIMPLE ou PRO (tableau MIDI), ou QCW. Le QCW change le role de
+// deux sorties : seulement toutes bobines desarmees. Enregistre seul, comme le tableau.
+void UI::setDashboard(uint32_t mode, int64_t nowUS)
+{
+    const uint32_t before = dashboard();
+    const bool toQcw = mode == Settings::DASH_QCW;
+    if (toQcw != qcwLayout)
+    {
+        if (Safety::armedMask() || !Safety::setQcw(toQcw))
+        {
+            say("Désarmer toutes les bobines", nowUS);
+            return;
+        }
+        if (Engine::isRunning(Engine::QCW))
+        {
+            Engine::stop();
+        }
+        qcwLayout = toQcw;
+        Safety::setUsable(usableCoils());
+    }
+    proLayout = mode == Settings::DASH_PRO;
+    if (dashboard() != before)
+    {
+        proDirty = true;
+        proChangedUS = nowUS;
+        invalidate();
+    }
+    say(toQcw ? "QCW : sortie 2 = ontime, 3 = buck" : proLayout ? "Tableau MIDI : PRO" : "Tableau MIDI : SIMPLE", nowUS);
+}
+
+void UI::touchQcw(int64_t nowUS)
+{
+    for (int k = 0; k < 5; k++)
+    {
+        if (qcwFaderRect(k).has(px, py))
+        {
+            qcwK = k;
+            qcwFaderTo(py);
+            screen.track(true);
+            return;
+        }
+    }
+    if (qcwShotRect().has(px, py))
+    {
+        if (Safety::tripCauses())
+        {
+            say("Acquitter l'arrêt d'abord", nowUS);
+        }
+        else if (!Safety::isArmed(Qcw::COIL))
+        {
+            say("Armer la QCW : appui long", nowUS);
+        }
+        else
+        {
+            Engine::qcwShot();
+        }
+    }
+}
+
+void UI::qcwFaderTo(int y)
+{
+    float p = (float) (QCW_BOTTOM - y) / (QCW_BOTTOM - QCW_TOP);
+    p = p < 0 ? 0 : p > 1 ? 1 : p;
+    switch (qcwK)
+    {
+        case 0: qp.wick = QcwParams::MIN_WICK + (uint32_t) (p * (QCW_MAX_WICK - QcwParams::MIN_WICK) + 0.5f); break;
+        case 1: qp.onTimeUS = QcwParams::MIN_ON_US + (uint32_t) (p * (QCW_MAX_ON_US - QcwParams::MIN_ON_US) / QcwParams::ON_STEP_US + 0.5f) * QcwParams::ON_STEP_US; break;
+        case 2: qp.amplitude = (uint32_t) (p * (QCW_MAX_LEVEL - QcwParams::MIN_WICK) + 0.5f); break; // borne ensuite par le WICK
+        case 3: qp.downPct = QcwParams::MIN_DOWN_PCT + (uint32_t) (p * (QcwParams::MAX_DOWN_PCT - QcwParams::MIN_DOWN_PCT) / QcwParams::DOWN_STEP_PCT + 0.5f) * QcwParams::DOWN_STEP_PCT; break;
+        case 4: qp.bps = QcwParams::MIN_BPS + (uint32_t) (p * (QcwParams::MAX_BPS - QcwParams::MIN_BPS) + 0.5f); break;
+        default: return;
+    }
+    qp = qp.sanitized();
+    Engine::setQcw(qp);
+}
+
+float UI::qcwPos(int k) const
+{
+    switch (k)
+    {
+        case 0:  return (float) (qp.wick - QcwParams::MIN_WICK) / (QCW_MAX_WICK - QcwParams::MIN_WICK);
+        case 1:  return (float) (qp.onTimeUS - QcwParams::MIN_ON_US) / (QCW_MAX_ON_US - QcwParams::MIN_ON_US);
+        case 2:  return (float) qp.amplitude / (QCW_MAX_LEVEL - QcwParams::MIN_WICK);
+        case 3:  return (float) (qp.downPct - QcwParams::MIN_DOWN_PCT) / (QcwParams::MAX_DOWN_PCT - QcwParams::MIN_DOWN_PCT);
+        default: return (float) (qp.bps - QcwParams::MIN_BPS) / (QcwParams::MAX_BPS - QcwParams::MIN_BPS);
+    }
+}
+
+// Niveaux du buck en % du PWM (sur 255, au dixieme).
+void UI::qcwText(int k, char* s, size_t n) const
+{
+    const uint32_t lv = k == 0 ? qp.wick : qp.amplitude, pm = lv * 1000 / 255;
+    switch (k)
+    {
+        case 1:  snprintf(s, n, "%lu.%lu ms", (unsigned long) qp.onUS() / 1000, (unsigned long) qp.onUS() % 1000 / 100); break;
+        case 3:  snprintf(s, n, "%lu %%", (unsigned long) qp.downPct); break; // descente en % de la montee
+        case 4:  snprintf(s, n, "%lu /s", (unsigned long) qp.bps); break;
+        default: snprintf(s, n, "%lu.%lu %%", (unsigned long) pm / 10, (unsigned long) pm % 10); break;
+    }
+}
+
+// Page QCW. Zones 0..4 : faders ; 5 : forme du tir (deux paquets) ; 6 : valeurs et branchements ; 7 : TIR.
+bool UI::drawQcw(int i)
+{
+    char s[48];
+    if (i < 5)
+    {
+        qcwText(i, s, sizeof(s));
+        return drawFader(Z_BODY + i, qcwFaderRect(i), QCW_TOP, QCW_BOTTOM, QCW_NAME[i], qcwPos(i), s, qcwValueRect(i), true, qcwK == i);
+    }
+    if (i == 5)
+    {
+        // Forme du tir a l'echelle du plus long possible : buck (orange) et ontime (dessous).
+        const Rect g = qcwGraphRect();
+        const int gx = g.x + 10, gw = g.w - 20, gy = g.y + 10, gh = 60, hi = g.y + 84, lo = g.y + 100;
+        const uint32_t total = QcwParams::ON_DELAY_US + QCW_MAX_ON_US; // fin de l'ontime le plus long
+        auto X = [&](uint32_t t) { return gx + (int) ((uint64_t) (t > total ? total : t) * gw / total); };
+        auto Y = [&](uint32_t l) { return gy + gh - (int) (l * gh / 255); };
+        const int z = Z_BODY + 5;
+        if (part[z] == 0)
+        {
+            screen.fill(g.x, g.y, g.w, g.h, BG);
+            screen.frame(g.x, g.y, g.w, g.h, GLOW);
+            screen.fill(gx, gy, gw, 1, SURF2);      // 100 %
+            screen.fill(gx, gy + gh, gw, 1, GLOW);  // 0
+            part[z] = 1;
+            return false;
+        }
+        part[z] = 0;
+        const uint32_t w = qp.wick, pk = qp.peak(), t1 = QcwParams::WICK_US, t2 = t1 + qp.rampUS(), t3 = qp.buckEndUS();
+        const uint32_t on0 = QcwParams::ON_DELAY_US, on1 = on0 + qp.onUS();
+        for (int d = 0; d < 2; d++)
+        {
+            screen.line(X(0), Y(w) - d, X(t1), Y(w) - d, ORANGE);
+            screen.line(X(t1), Y(w) - d, X(t2), Y(pk) - d, ORANGE);
+            screen.line(X(t2), Y(pk) - d, X(t3), Y(0) - d, ORANGE);
+        }
+        screen.line(X(0), lo, X(on0), lo, TEXT);
+        screen.line(X(on0), lo, X(on0), hi, TEXT);
+        screen.line(X(on0), hi, X(on1), hi, TEXT);
+        screen.line(X(on1), hi, X(on1), lo, TEXT);
+        screen.line(X(on1), lo, X(total), lo, TEXT);
+        return true;
+    }
+    if (i == 6)
+    {
+        // Legende, ce que donne le reglage, puis les branchements (suivent BOBINES > SORTIE).
+        const int x = 458, w = 200;
+        const uint32_t on = qp.onUS(), duty = on * qp.bps / 1000, pk = qp.peak() * 1000 / 255; // dixiemes de %
+        const uint32_t oOn = Safety::outputOf(Qcw::COIL), oBuck = Safety::outputOf(Qcw::BUCK_COIL);
+        screen.fill(x, 188, w, 212, BG);
+        screen.text(x, 188, 70, 26, SMALL, ORANGE, BG, "BUCK", false);
+        screen.text(x + 70, 188, w - 70, 26, SMALL, TEXT, BG, "ONTIME", false);
+        snprintf(s, sizeof(s), "CRÊTE  %lu.%lu %%", (unsigned long) pk / 10, (unsigned long) pk % 10);
+        screen.text(x, 218, w, 26, SMALL, ORANGE, BG, s, false);
+        snprintf(s, sizeof(s), "DUTY  %lu.%lu %%", (unsigned long) duty / 10, (unsigned long) duty % 10);
+        screen.text(x, 246, w, 26, SMALL, MUTED, BG, s, false);
+        snprintf(s, sizeof(s), "ONTIME : SORTIE %lu", (unsigned long) oOn + 1);
+        screen.text(x, 318, w, 26, SMALL, TEXT, BG, s, false);
+        snprintf(s, sizeof(s), "BUCK : SORTIE %lu", (unsigned long) oBuck + 1);
+        screen.text(x, 344, w, 26, SMALL, ORANGE, BG, s, false);
+        snprintf(s, sizeof(s), "GPIO%d / GPIO%d", PIN_OUTPUTS[oOn < COIL_COUNT ? oOn : 0], PIN_OUTPUTS[oBuck < COIL_COUNT ? oBuck : 0]);
+        screen.text(x, 370, w, 26, SMALL, MUTED, BG, s, false);
+        return true;
+    }
+    if (i == 7)
+    {
+        button(qcwShotRect(), "TIR", false);
+    }
+    return true;
 }

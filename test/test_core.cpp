@@ -6,6 +6,7 @@
 #include "host.h"
 #include "../src/engine/Output.h"
 #include "../src/safety/Safety.h"
+#include "../src/engine/Qcw.h"
 
 static int failures = 0;
 #define CHECK(c, ...) do { if (!(c)) { failures++; printf("  ECHEC ligne %d : %s  ", __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -132,6 +133,7 @@ int main()
 {
     Safety::init();
     for (uint32_t i = 0; i < COIL_COUNT; i++) Output::all[i].init(i);
+    Qcw::init();
 
     printf("Demarrage : rien ne peut tirer\n");
     for (uint32_t i = 0; i < COIL_COUNT; i++)
@@ -270,6 +272,159 @@ int main()
     clearPins(); feed(simUS + 100000, 800);
     CHECK(ch[2].pin.empty(), "bobine 3 tire desarmee");
     CHECK(!ch[1].pin.empty(), "bobine 2 muette");
+
+    printf("QCW : ontime et PWM du buck sur deux sorties (forme de Hammer)\n");
+    {
+        using F = Qcw::Fire;
+        for (uint32_t i = 0; i < COIL_COUNT; i++) Safety::disarm(i);
+        step(30000);
+        QcwParams p; p.onTimeUS = 14000; p.wick = 20; p.amplitude = 200; p.bps = 25;
+        armAll();
+        CHECK(Qcw::fire(p) == F::NOT_ARMED && Qcw::idle(), "hors mode QCW : pas de tir");
+        CHECK(!Safety::setQcw(true) && !Safety::qcwMode(), "mode QCW refuse bobines armees");
+        for (uint32_t i = 0; i < COIL_COUNT; i++) Safety::disarm(i);
+        step(10000);
+        CHECK(Safety::setQcw(true) && Safety::qcwMode(), "mode QCW");
+        CHECK(Safety::arm(Qcw::BUCK_COIL) == Safety::ArmResult::UNUSED, "sortie du buck : jamais armee");
+        CHECK(Qcw::fire(p) == F::NOT_ARMED, "QCW desarmee : pas de tir");
+        CHECK(Safety::arm(Qcw::COIL) == Safety::ArmResult::OK && !ch[Qcw::COIL].connected && !ch[Qcw::CH_ON].connected, "armee : broches a 0 jusqu'au tir");
+        clearPins();
+        const int64_t t0 = simUS;
+        CHECK(Qcw::fire(p) == F::OK && !Qcw::idle(), "tir");
+        CHECK(Qcw::fire(p) == F::BUSY, "pas de tir pendant un tir");
+        step(30000);
+        CHECK(Qcw::idle() && Qcw::shots() == 1, "fin du tir");
+        auto& on = ch[Qcw::CH_ON].pin;
+        auto& bk = ch[Qcw::CH_BUCK].pin;
+        CHECK(on.size() == 1, "%zu", on.size());
+        if (on.size() == 1)
+        {
+            CHECK(on[0].fall - on[0].rise == (int64_t) p.onUS() && p.onUS() == 14000, "ontime %lld", (long long) (on[0].fall - on[0].rise));
+            CHECK(on[0].rise - t0 >= 1000 && on[0].rise - t0 <= 1003, "ontime 1 ms apres le debut : %lld", (long long) (on[0].rise - t0));
+            // Buck : le niveau de Hammer, a 1 us pres en moyenne ; fini avant la fin de l'ontime.
+            int64_t sum = 0, want = 0, longest = 0;
+            for (auto& q : bk)
+            {
+                sum += q.fall - q.rise;
+                longest = q.fall - q.rise > longest ? q.fall - q.rise : longest;
+                CHECK(q.fall <= on[0].fall - 900 && q.rise >= t0, "buck hors du tir");
+            }
+            for (uint32_t t = 0; t < p.buckEndUS(); t += Qcw::PERIOD_US) want += p.level(t) * Qcw::PERIOD_US;
+            CHECK(sum * 255 >= want - 255 && sum * 255 <= want + 255, "buck : %lld us haut, attendu %lld", (long long) sum, (long long) (want / 255));
+            CHECK(longest <= 64, "PWM : haut %lld us d'affilee", (long long) longest);
+            // Haut de la rampe : rapport cyclique proche de (WICK + AMPLITUDE) / 255 = 86 %.
+            const int64_t a = t0 + 2000 + 10000 - 640;
+            int64_t top = 0;
+            for (auto& q : bk) if (q.rise >= a && q.rise < a + 640) top += q.fall - q.rise;
+            CHECK(top * 255 >= (int64_t) 640 * 205 && top * 255 <= (int64_t) 640 * 225, "sommet : %lld us sur 640", (long long) top);
+            printf("  ontime %lld us, buck %lld us haut (attendu %lld), sommet %lld %%\n", (long long) (on[0].fall - on[0].rise),
+                   (long long) sum, (long long) (want / 255), (long long) (top * 100 / 640));
+        }
+        CHECK(Qcw::fire(p) == F::TOO_SOON, "moins de 40 ms apres le tir precedent");
+        step(10000);
+        CHECK(Qcw::fire(p) == F::OK, "40 ms apres : tir");
+        step(40000);
+
+        // Desarmement en plein tir : les deux broches tombent tout de suite, pas de reprise.
+        clearPins();
+        CHECK(Qcw::fire(p) == F::OK, "tir");
+        step(5000);
+        int64_t td = simUS;
+        Safety::disarm(Qcw::COIL);
+        CHECK(Safety::arm(Qcw::COIL) == Safety::ArmResult::BUSY, "rearmement pendant la fin du tir");
+        step(30000);
+        CHECK(!on.empty() && on.back().fall <= td && !bk.empty() && bk.back().fall <= td, "desarmement : broches a 0");
+        CHECK(Qcw::idle(), "tir abandonne");
+
+        // Arret en plein tir.
+        CHECK(Safety::arm(Qcw::COIL) == Safety::ArmResult::OK, "rearmement");
+        step(30000);
+        clearPins();
+        CHECK(Qcw::fire(p) == F::OK, "tir");
+        step(7000);
+        td = simUS;
+        Safety::trip(Safety::INTERNAL);
+        step(30000);
+        CHECK(!on.empty() && on.back().fall <= td && !bk.empty() && bk.back().fall <= td && !Safety::isArmed(Qcw::COIL), "arret : broches a 0, desarmee");
+        CHECK(Qcw::fire(p) == F::NOT_ARMED, "pas de tir apres un arret");
+        CHECK(Safety::acknowledge(), "acquit");
+
+        // DESCENTE : montee et descente se partagent l'ontime, qui ne change pas.
+        {
+            QcwParams q; q.onTimeUS = 14000;
+            CHECK(q.rampUS() == 10000 && q.downUS() == 2000, "Hammer : descente = montee / 5");
+            q.downPct = 100; q = q.sanitized();
+            CHECK(q.rampUS() == 6000 && q.downUS() == 6000 && q.onUS() == 14000 && q.buckEndUS() == 14000, "descente = montee");
+            q.downPct = 0; q = q.sanitized();
+            CHECK(q.downPct == 5 && q.rampUS() + q.downUS() == 12000 && q.onUS() == 14000 && q.level(2000 + q.rampUS() + q.downUS()) == 0, "descente 5 %%");
+            q.onTimeUS = 1; q = q.sanitized();
+            CHECK(q.onTimeUS == QcwParams::MIN_ON_US && q.rampUS() > 0 && q.downUS() > 0, "ontime minimal");
+            // Tir avec descente = montee : buck exact, fini avant l'ontime.
+            QcwParams e = p; e.downPct = 100;
+            CHECK(Safety::arm(Qcw::COIL) == Safety::ArmResult::OK, "armement");
+            step(50000);
+            clearPins();
+            const int64_t te = simUS;
+            CHECK(Qcw::fire(e) == F::OK, "tir descente 100 %%");
+            step(40000);
+            int64_t sum = 0, want = 0;
+            for (auto& q2 : ch[Qcw::CH_BUCK].pin) { sum += q2.fall - q2.rise; CHECK(q2.rise >= te && q2.fall <= te + 1000 + 14000, "buck hors du tir"); }
+            for (uint32_t t = 0; t < e.buckEndUS(); t += Qcw::PERIOD_US) want += e.level(t) * Qcw::PERIOD_US;
+            CHECK(ch[Qcw::CH_ON].pin.size() == 1 && ch[Qcw::CH_ON].pin[0].fall - ch[Qcw::CH_ON].pin[0].rise == 14000, "ontime inchange");
+            CHECK(sum * 255 >= want - 255 && sum * 255 <= want + 255, "buck descente 100 %% : %lld us haut, attendu %lld", (long long) sum, (long long) (want / 255));
+            Safety::disarm(Qcw::COIL);
+            step(10000);
+        }
+
+        // Valeurs aberrantes : bornees par les plafonds QCW.
+        QcwParams big; big.onTimeUS = 1000000; big.wick = 255; big.amplitude = 1000; big.bps = 1000; big.downPct = 1000;
+        const QcwParams b = big.sanitized();
+        CHECK(b.onTimeUS == QCW_MAX_ON_US && b.downPct == QcwParams::MAX_DOWN_PCT && b.wick == QCW_MAX_WICK && b.peak() == QCW_MAX_LEVEL && b.bps == 25 && b.onUS() == QCW_MAX_ON_US, "plafonds QCW");
+        CHECK(Safety::arm(Qcw::COIL) == Safety::ArmResult::OK, "armement");
+        step(10000);
+        clearPins();
+        CHECK(Qcw::fire(big) == F::OK, "tir au maximum");
+        step(60000);
+        CHECK(on.size() == 1 && on[0].fall - on[0].rise == (int64_t) QCW_MAX_ON_US, "ontime au plafond");
+        for (auto& q : bk) CHECK(q.fall - q.rise <= 64, "buck");
+        Safety::disarm(Qcw::COIL);
+        step(10000);
+
+        // Cablage : les canaux QCW suivent les sorties des bobines 2 et 3 (sorties 2 et 3 par defaut).
+        const uint8_t id[COIL_COUNT] = {0, 1, 2, 3, 4, 5}, sw[COIL_COUNT] = {3, 5, 2, 0, 4, 1};
+        CHECK(Safety::route(sw) && routedPin[Qcw::CH_ON] == PIN_OUTPUTS[sw[Qcw::COIL]] && routedPin[Qcw::CH_BUCK] == PIN_OUTPUTS[sw[Qcw::BUCK_COIL]], "QCW : sorties choisies");
+        CHECK(Safety::route(id) && Qcw::COIL == 1 && Qcw::BUCK_COIL == 2 && routedPin[Qcw::CH_ON] == PIN_OUTPUTS[1] && routedPin[Qcw::CH_BUCK] == PIN_OUTPUTS[2], "QCW : cablage par defaut");
+
+        // Fin du buck jamais signalee (vu sur la carte le 2026-12-06) : le filet de securite
+        // libere la QCW apres QCW_MAX_ON_US + RESCUE_US, broches a 0, et les tirs reprennent.
+        {
+            CHECK(Safety::arm(Qcw::COIL) == Safety::ArmResult::OK, "armement");
+            step(50000);
+            void (*cbBuck)(void*) = ch[Qcw::CH_BUCK].cb;
+            ch[Qcw::CH_BUCK].cb = [](void*) {};
+            const uint32_t r0 = Qcw::rescues();
+            CHECK(Qcw::fire(p) == F::OK, "tir");
+            step(30000);
+            Qcw::settle();
+            CHECK(!Qcw::idle() && Qcw::rescues() == r0, "pas encore : tir cense durer");
+            step(QCW_MAX_ON_US + Qcw::RESCUE_US);
+            const int64_t tr = simUS;
+            Qcw::settle();
+            CHECK(Qcw::idle() && Qcw::rescues() == r0 + 1 && !ch[Qcw::CH_ON].connected && !ch[Qcw::CH_BUCK].connected, "filet : QCW liberee");
+            ch[Qcw::CH_BUCK].cb = cbBuck;
+            clearPins();
+            CHECK(Qcw::fire(p) == F::OK, "tir apres le filet");
+            step(40000);
+            CHECK(ch[Qcw::CH_ON].pin.size() == 1 && ch[Qcw::CH_ON].pin[0].rise > tr && Qcw::idle(), "tir normal ensuite");
+            Safety::disarm(Qcw::COIL);
+            step(10000);
+        }
+
+        // Retour au mode normal : la bobine retrouve sa sortie, plus de tir QCW.
+        CHECK(Safety::setQcw(false) && !Safety::qcwMode(), "sortie du mode QCW");
+        CHECK(Safety::arm(Qcw::COIL) == Safety::ArmResult::OK && ch[Qcw::COIL].connected && Qcw::fire(p) == F::NOT_ARMED, "bobine normale");
+        Safety::disarm(Qcw::COIL);
+    }
 
     printf(failures ? "\n%d ECHEC(S)\n" : "\nTOUT EST BON\n", failures);
     return failures != 0;

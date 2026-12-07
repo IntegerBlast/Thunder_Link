@@ -109,6 +109,7 @@ void setup()
     {
         Output::all[i].init(i);
     }
+    Qcw::init(); // canaux RMT 6 et 7 (QCW), broches tenues a 0
     stored = Settings::init();
     {
         uint8_t out[COIL_COUNT];

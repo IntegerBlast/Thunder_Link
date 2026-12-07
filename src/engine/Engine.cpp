@@ -12,6 +12,9 @@ bool            Engine::ceChanged = false;
 static CoilEnvs ceLocal;
 volatile uint32_t Engine::noteLevel[COIL_COUNT] = {};
 volatile bool   Engine::runRequest = false;
+QcwParams       Engine::sharedQcw, Engine::qcwLocal;
+volatile bool   Engine::shotRequest = false;
+int64_t         Engine::qcwNextUS = 0;
 volatile Engine::Mode Engine::modeRequest = Engine::TRANSIENT;
 TransientParams Engine::target[COIL_COUNT];
 Synth      Engine::synth;
@@ -85,6 +88,14 @@ void Engine::setCoilEnvs(const CoilEnvs& c)
     portEXIT_CRITICAL_SAFE(&engineMux);
 }
 
+void Engine::setQcw(const QcwParams& p)
+{
+    QcwParams s = p.sanitized();
+    portENTER_CRITICAL_SAFE(&engineMux);
+    sharedQcw = s;
+    portEXIT_CRITICAL_SAFE(&engineMux);
+}
+
 void Engine::setCoilNoteLevel(uint32_t coil, uint32_t pct)
 {
     if (coil < COIL_COUNT)
@@ -139,6 +150,8 @@ void Engine::init()
     midiChanged = false;
     for (uint32_t c = 0; c < COIL_COUNT; c++) noteLevel[c] = 0;
     runRequest  = running = false;
+    shotRequest = false;
+    sharedQcw = qcwLocal = QcwParams();
     for (float& n : noteSlew) n = 0;
     lastLoopUS  = 0;
     lastArmed   = 0;
@@ -187,6 +200,7 @@ void Engine::loop(int64_t nowUS)
     {
         target[c] = shared[c];
     }
+    qcwLocal = sharedQcw;
     if (midiChanged)
     {
         mc = sharedMidi;
@@ -215,7 +229,7 @@ void Engine::loop(int64_t nowUS)
         runRequest = false;
     }
 
-    const uint32_t armed = Safety::armedMask();
+    uint32_t armed = Safety::armedMask();
     for (uint32_t c = 0; c < COIL_COUNT; c++)
     {
         if (((armed & ~lastArmed) >> c) & 1)
@@ -224,6 +238,24 @@ void Engine::loop(int64_t nowUS)
         }
     }
     lastArmed = armed;
+    if (Safety::qcwMode())
+    {
+        // La QCW ne recoit que ses tirs : ni Transient ni MIDI sur ses deux sorties.
+        armed &= ~((1u << Qcw::COIL) | (1u << Qcw::BUCK_COIL));
+    }
+
+    Qcw::settle(); // filet de securite : tir jamais signale fini
+
+    // Tir unique (bouton TIR) : en marche ou non. Qcw::fire refuse hors armement et
+    // trop pres du tir precedent ; un tir refuse pour cette raison est retente.
+    if (shotRequest)
+    {
+        Qcw::Fire f = Qcw::fire(qcwLocal);
+        if (f != Qcw::Fire::BUSY && f != Qcw::Fire::TOO_SOON)
+        {
+            shotRequest = false;
+        }
+    }
 
     float dt = (nowUS - lastLoopUS) / 1e6f;
     lastLoopUS = nowUS;
@@ -272,8 +304,13 @@ void Engine::loop(int64_t nowUS)
             gen[c].cycle  = 0;
             gen[c].nextUS = nextUS; // memes reglages : impulsions en phase
         }
+        qcwNextUS = nowUS; // premier tir tout de suite
     }
-    if (runningMode == MIDI)
+    if (runningMode == QCW)
+    {
+        loopQcw(nowUS);
+    }
+    else if (runningMode == MIDI)
     {
         loopMidi(nowUS, armed, dt);
     }
@@ -323,6 +360,27 @@ void Engine::loopMidi(int64_t nowUS, uint32_t armed, float dt)
     }
     voiceCount = synth.activeVoices();
     chanMask   = synth.activeChannels();
+}
+
+// QCW : un tir toutes les 1/BPS s. Un tir refuse parce que le precedent (ou un TIR
+// unique) est trop proche est retente a la boucle suivante.
+void Engine::loopQcw(int64_t nowUS)
+{
+    if (nowUS < qcwNextUS)
+    {
+        return;
+    }
+    Qcw::Fire f = Qcw::fire(qcwLocal);
+    if (f == Qcw::Fire::BUSY || f == Qcw::Fire::TOO_SOON)
+    {
+        return;
+    }
+    const int64_t period = 1000000 / (qcwLocal.bps ? qcwLocal.bps : 1);
+    qcwNextUS += period;
+    if (qcwNextUS < nowUS)
+    {
+        qcwNextUS = nowUS + (f == Qcw::Fire::OK ? period : 0); // apres un blocage : sans rattraper
+    }
 }
 
 void Engine::loopTransient(int64_t nowUS, uint32_t armed, float dt)

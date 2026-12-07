@@ -89,7 +89,7 @@ bool Settings::valid()
     {
         memset(&d.tail.envLib, 0, sizeof(d.tail.envLib));
     }
-    if (d.tail.midiPro > 1)
+    if (d.tail.midiPro > DASH_QCW)
     {
         d.tail.midiPro = 0;
     }
@@ -599,15 +599,19 @@ Settings::Result Settings::saveOutputs(const uint8_t* out)
     return commit(previous, 0);
 }
 
-Settings::Result Settings::saveMidiPro(bool on)
+Settings::Result Settings::saveDashboard(uint32_t mode)
 {
+    if (mode > DASH_QCW)
+    {
+        return Result::INVALID;
+    }
     Result r = ready();
     if (r != Result::OK)
     {
         return r;
     }
     previous = d;
-    d.tail.midiPro = on ? 1 : 0;
+    d.tail.midiPro = (uint8_t) mode;
     return commit(previous, 0);
 }
 

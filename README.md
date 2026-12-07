@@ -2,8 +2,8 @@
 
 **Interrupteur pour bobines Tesla sur ESP32, avec écran tactile Nextion 7 pouces.**
 Jusqu'à 6 bobines commandées par fibre optique : mode Transient, MIDI en direct (USB et prise DIN),
-lecteur de fichiers MIDI en mémoire, page web de contrôle, et un logiciel PC qui sert de pont MIDI et
-met à jour le boîtier.
+lecteur de fichiers MIDI en mémoire, **pilotage d'une bobine QCW** (ontime et rampe du buck), page web de contrôle,
+et un logiciel PC qui sert de pont MIDI et met à jour le boîtier.
 
 <p align="center">
   <img src="docs/photos/3579.jpg" alt="Le boîtier Thunder Link ouvert : valise orange, écran tactile 7 pouces sur le tableau MIDI PRO" height="420">
@@ -44,7 +44,8 @@ Pachelbel, Grieg, Joplin…, liste dans [`tools/midi_public.txt`](tools/midi_pub
 
 > *English summary — Thunder Link is an ESP32 interrupter for up to six Tesla coils, driven through
 > fiber optics, with a Nextion 7" touch screen. It offers burst/transient mode, live MIDI (USB and DIN),
-> an onboard MIDI file player, a Wi-Fi control page and a Windows MIDI bridge / firmware updater.
+> an onboard MIDI file player, a QCW mode (one output gives the ontime, another the buck ramp PWM,
+> after Finn Hammer's QCW ramp generator), a Wi-Fi control page and a Windows MIDI bridge / firmware updater.
 > It started from [Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter) and is a full rewrite.
 > The interface and documentation are in French. License: MPL-2.0.
 > Quick start (Windows): download `ThunderLink.exe` from Releases, plug in a bare ESP32, click
@@ -85,6 +86,8 @@ en haut de l'écran) ; il est activé dans les sources publiées.*
 - **MIDI en direct** par USB (avec le logiciel PC) ou par prise **DIN** : matrice canaux → bobines,
   enveloppes par instrument, enveloppes personnelles PERSO 1 à 6, tableau **SIMPLE** ou **PRO**
   (faders, réglages LIVE / PRESET, TOUTES / INDIVIDUEL), ontime par bobine.
+- **Mode QCW** : une bobine QCW pilotée sur deux sorties, l'ontime du driver et le PWM de rampe du buck
+  (voir [Mode QCW](#mode-qcw) plus bas).
 - **Lecteur de fichiers MIDI** en mémoire interne (environ 2,4 Mo) : liste A–Z, playlist, boucle, aléatoire,
   réglages par morceau (canaux, pistes), barre de progression tactile.
 - **Page web** par Wi-Fi : réseau `THUNDER-LINK` pour un téléphone (portail captif), ou rejoindre la box
@@ -94,11 +97,83 @@ en haut de l'écran) ; il est activé dans les sources publiées.*
   réglages, écriture, relecture) et installation complète d'une carte neuve.
 - **Aide à l'écran** : schémas de câblage dessinés à partir des broches du programme, et manuel.
 
+## Mode QCW
+
+Nouveau en **1.9**. Une bobine **QCW** (Quasi Continuous Wave, bobine à rampe : éclairs longs et droits, façon
+« épée ») ne se commande pas par de courtes impulsions : pendant un tir de plusieurs millisecondes, le driver reste
+en marche et la tension du pont monte en rampe grâce à un **buck** (abaisseur) placé devant lui. Thunder Link
+pilote les deux à la fois. La forme du tir et ses valeurs reprennent le générateur de rampe QCW de **Finn Hammer**
+(`QCW_ramp_generator.ino`, 2019), réécrit pour l'ESP32.
+
+<p align="center">
+  <img src="docs/photos/1.jpg" alt="Essai avec la bobine QCW de Marco Lab, commandée par Thunder Link en mode QCW : longue décharge ramifiée au-dessus du tore" height="460">
+  <img src="docs/photos/3638.jpg" alt="L'interface de pilotage des bobines QCW sur le boîtier Thunder Link : forme du tir, faders WICK, ONTIME, AMPLITUDE, DESCENTE, TIRS/S, bobine QCW armée" height="300">
+</p>
+
+*Essai avec la bobine QCW de **Marco Lab**, et l'interface de pilotage QCW sur le boîtier pendant les essais (version de développement
+1.8.172+ : la ligne de diagnostic « TIRS … » a été retirée depuis ; arrêt d'urgence physique pas encore câblé sur ce
+prototype, « E-STOP DÉSACTIVÉ »).*
+
+<p align="center">
+  <img src="docs/images/qcw.png" alt="Page QCW : forme du tir (buck en orange, ontime en dessous), cinq faders WICK, ONTIME, AMPLITUDE, DESCENTE, TIRS/S, bouton TIR et branchements" width="70%">
+</p>
+
+**Mise en service** : PARAMÈTRES > MODE > **QCW**, toutes les bobines désarmées (le choix est enregistré).
+La bobine 2 devient la QCW et la tuile MIDI de l'accueil devient **QCW**.
+
+| Sortie (par défaut) | Signal | Vers |
+|---|---|---|
+| Sortie 2 (GPIO19), bobine 2 | **Ontime** : haut pendant tout le tir | Validation du driver (par exemple UD2.7), par fibre |
+| Sortie 3 (GPIO21), bobine 3 | **PWM du buck**, 31,25 kHz, rapport cyclique = niveau de la rampe | Commande du buck, **à filtrer côté buck** (comme le montage de Finn Hammer) |
+
+La bobine 3 ne s'arme plus (« BUCK QCW » sous elle) ; les autres bobines restent normales. Les deux sorties
+suivent PARAMÈTRES > BOBINES > SORTIE, et la page QCW affiche à droite la sortie et le GPIO de l'ontime et du buck.
+
+**Un tir** (dessiné en haut de la page, buck en orange, ontime en dessous) :
+
+1. le buck part au niveau **WICK** pendant 2 ms (amorce de l'arc) ;
+2. l'ontime passe à l'état haut 1 ms après le début du tir ;
+3. le buck monte en rampe de WICK à WICK + AMPLITUDE (**montée**) ;
+4. puis redescend à 0 (**descente**) ;
+5. l'ontime retombe 1 ms après la fin de la descente.
+
+**Les cinq faders**
+
+| Fader | Rôle | Plage |
+|---|---|---|
+| WICK | Niveau du buck avant la rampe | 1 à 50 / 255 (affiché en % du PWM) |
+| ONTIME | Durée du tir (WICK + montée + descente) | 3 à 23,6 ms, par pas de 0,2 ms |
+| AMPLITUDE | Hauteur de la rampe au-dessus du WICK | crête WICK + AMPLITUDE au plus 253 / 255 ; **0 à l'allumage** |
+| DESCENTE | Durée de la descente en % de la montée | 5 à 100 %, par pas de 5 ; 20 % au départ, comme chez Finn Hammer |
+| TIRS/S | Cadence en marche | 1 à 25 tirs par seconde |
+
+DESCENTE change le partage entre montée et descente, pas l'ontime : la montée s'ajuste pour que le tir garde la
+durée réglée par ONTIME. La page affiche aussi la **crête** du buck et le **duty** (ontime × cadence).
+
+**Jouer** : appui long sur la bobine QCW pour l'armer, puis **TIR** pour un seul tir, ou le **triangle** pour tirer
+TIRS/S fois par seconde. La QCW ne reçoit que ses tirs : ni Transient ni MIDI sur ses deux sorties.
+
+**Protections propres au mode QCW** (`src/Config.h`, `src/engine/Qcw.h`) :
+
+- plafonds vérifiés au départ de chaque tir : ontime **23,6 ms**, montée **18 ms**, crête **253 / 255**,
+  WICK **50 / 255**, au moins **40 ms** entre deux tirs (25 par seconde) ;
+- les **profils des bobines ne s'appliquent pas** à la QCW (leur plafond de 1000 µs reste celui des autres bobines) :
+  choisir WICK, AMPLITUDE et ONTIME d'après son buck et son pont, en commençant bas ;
+- désarmer, ou toute cause d'arrêt (arrêt d'urgence, écran perdu…), coupe **les deux sorties aussitôt, même en plein
+  tir** ;
+- le PWM du buck part par morceaux d'environ 2 ms, remis tant que la bobine est armée : si le programme s'arrête,
+  le buck retombe à 0 au plus tard à la fin du morceau ; un tir qui ne se termine pas est arrêté par un filet de
+  sécurité (broches à 0) 20 ms après sa fin la plus tardive possible.
+
+Essayé avec la bobine QCW de Marco Lab et son buck, fader DESCENTE compris : ça marche bien.
+
 ## État du projet
 
-Version **1.8**. Thunder Link a été **essayé sur une bobine Tesla en marche** et tout fonctionne : profils,
+Version **1.9**, avec le mode QCW (ci-dessus). Thunder Link a été **essayé sur une bobine Tesla en marche** et tout fonctionne : profils,
 assignation des canaux depuis les morceaux, mode Transient, enveloppes. Essai à 1,30 m des éclairs, sans aucun
 problème, avec un bon blindage du boîtier (vidéo bientôt sur YouTube).
+
+Mode QCW essayé avec la bobine QCW de Marco Lab et son buck.
 
 Essayé aussi sur la carte : enregistrement des profils, MIDI depuis le PC, lecteur de la mémoire interne,
 tableau MIDI PRO et enveloppes PERSO, page web (téléphone et PC fixe par la box), mise à jour et installation
@@ -162,7 +237,7 @@ Le détail, les variantes et les pièges sont dans [`docs/INSTALLATION.md`](docs
 thunderlink.ino     croquis Arduino (coeur 1 : signal ; coeur 0 : écran, web, surveillance)
 partitions.csv      table de partitions (programme, réglages, mémoire MIDI)
 src/                programme du boîtier
-  engine/             moteur d'impulsions, synthèse MIDI, limiteur
+  engine/             moteur d'impulsions, synthèse MIDI, limiteur, tirs QCW
   safety/             armement, arrêts, surveillances
   ui/                 interface dessinée sur l'écran Nextion, aide à l'écran
   player/             lecteur de fichiers MIDI
@@ -181,4 +256,4 @@ proto/              banc de mesure de l'écran
 [Mozilla Public License 2.0](LICENSE). Crédits et composants tiers : [`NOTICE.md`](NOTICE.md).
 
 Thunder Link par **@CreatyBin**, à partir de [Syntherrupter](https://github.com/MMMZZZZ/Syntherrupter)
-de Max Zuidberg.
+de Max Zuidberg. Mode QCW d'après le générateur de rampe de Finn Hammer.

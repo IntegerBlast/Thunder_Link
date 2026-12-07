@@ -15,6 +15,13 @@ Thunder Link est parti de **Syntherrupter**, de Max Zuidberg (MMMZZZZ),
   d'écran Nextion de Syntherrupter **v4.3.0-beta.4**. L'interface s'affiche avec ce fichier d'écran,
   qui n'est pas inclus ici : voir [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
+## Mode QCW : générateur de rampe de Finn Hammer
+
+La forme du tir QCW et ses valeurs (WICK de 2 ms, ontime décalé de 1 ms, rampe puis descente au cinquième de la
+montée, PWM du buck vers 31 kHz) reprennent le générateur de rampe QCW de **Finn Hammer**
+(`QCW_ramp_generator.ino`, 2019). Le code de Thunder Link est écrit pour l'ESP32 (`src/engine/Qcw.cpp`) ;
+le croquis de Finn Hammer n'est pas inclus dans ce dépôt.
+
 ## Logiciel PC (`pont/`)
 
 Le code du pont est fourni ; les éléments suivants ne sont pas dans le dépôt et gardent leur propre licence :

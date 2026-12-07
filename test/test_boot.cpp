@@ -99,6 +99,7 @@ int main()
 {
     Safety::init();
     for (uint32_t i = 0; i < COIL_COUNT; i++) { Output::all[i].init(i); Output::all[i].configure(CoilLimits()); }
+    Qcw::init();
     Settings::init();
     Engine::init();
     printf("Demarrage de l'ecran : duree, commandes perdues ou gardees, mise sous tension simultanee\n");

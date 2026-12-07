@@ -14,7 +14,7 @@ Croquis Arduino (core esp32 **3.3.0** ; la 4.0.0 ne compile pas `src/hal/RMTOut.
 
 | Dossier | Contenu |
 |---|---|
-| `src/engine/` | `Engine` (réglages et MIDI → impulsions datées), `Synth` (voix, enveloppes, percussions), `Limiter` (limites et duty en fenêtre glissante de 100 ms), `Output` (file d'impulsions, contrôle final), `MidiParser` |
+| `src/engine/` | `Engine` (réglages et MIDI → impulsions datées), `Synth` (voix, enveloppes, percussions), `Limiter` (limites et duty en fenêtre glissante de 100 ms), `Output` (file d'impulsions, contrôle final), `Qcw` (tir QCW : ontime et PWM du buck sur deux canaux RMT à part), `MidiParser` |
 | `src/safety/` | Armement, causes d'arrêt, acquittement, sorties physiques et bobines en service |
 | `src/hal/` | `RMTOut` (impulsions par le RMT, accès direct aux registres), `MidiIn` (MIDI DIN décodé par capture MCPWM des fronts), `MIDIDecoder`, `Buffer` |
 | `src/ui/` | `Screen` (liaison Nextion : paquets de dessin acquittés, 115200 puis 921600 bauds), `UI` (pages), `Docs` (schémas et manuel affichés), `Fonts` (largeurs des polices de l'écran) |
@@ -56,7 +56,7 @@ Variables utiles :
 
 ## Numéro de version
 
-`FW_BASE` (dans `src/Config.h`, par exemple `1.8`) suivi du nombre de commits git : `1.8.170`.
+`FW_BASE` (dans `src/Config.h`, par exemple `1.9`) suivi du nombre de commits git : `1.9.172`.
 `python tools/version.py` écrit `src/Version.h` avant chaque compilation ; un `+` signale des changements
 non commités. Si `tools/build.txt` existe, son numéro remplace le nombre de commits.
 

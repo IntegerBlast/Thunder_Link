@@ -9,6 +9,7 @@
 #include "../Config.h"
 #include "Limiter.h"
 #include "Synth.h"
+#include "Qcw.h"
 
 struct TransientParams
 {
@@ -25,7 +26,7 @@ struct TransientParams
 class Engine
 {
 public:
-    enum Mode : uint8_t { TRANSIENT, MIDI };
+    enum Mode : uint8_t { TRANSIENT, MIDI, QCW }; // QCW : tirs a la cadence choisie (mode QCW)
     enum Input : uint8_t { USB, DIN, SDCARD, INPUTS }; // SDCARD : lecteur de fichiers
 
     // --- cote interface (n'importe quel coeur)
@@ -37,6 +38,9 @@ public:
     static void setCoilNoteLevel(uint32_t coil, uint32_t pct); // une bobine (tableau pro, individuel)
     // Enveloppes personnelles des bobines (effet immediat, y compris sur les notes qui sonnent).
     static void setCoilEnvs(const CoilEnvs& c);
+    // QCW : reglages du tir (bornes), et un tir unique (bobine 2 armee, mode QCW).
+    static void setQcw(const QcwParams& p);
+    static void qcwShot() { shotRequest = true; }
     // Refuse si un arret est memorise. Changer de mode coupe l'ancien.
     static bool start(Mode m);
     static void stop();
@@ -65,6 +69,7 @@ public:
 private:
     static void loopTransient(int64_t nowUS, uint32_t armed, float dt);
     static void loopMidi(int64_t nowUS, uint32_t armed, float dt);
+    static void loopQcw(int64_t nowUS);
 
     static constexpr int64_t HORIZON_US    = 6000;
     static constexpr int64_t SOFT_START_US = 200000;
@@ -79,6 +84,9 @@ private:
     static bool            ceChanged;
     static volatile uint32_t noteLevel[COIL_COUNT];
     static volatile bool   runRequest;
+    static QcwParams       sharedQcw, qcwLocal;
+    static volatile bool   shotRequest;
+    static int64_t         qcwNextUS;
     static volatile Mode   modeRequest;
 
     static TransientParams target[COIL_COUNT];

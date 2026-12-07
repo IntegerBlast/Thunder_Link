@@ -9,11 +9,11 @@ here = os.path.dirname(os.path.abspath(__file__))
 src = os.path.join(os.path.dirname(here), "src")
 TESTS = {"test_player.cpp": ["player/Smf.cpp", "player/PlayerCore.cpp"],
          "test_web.cpp": ["net/WebBridge.cpp"],
-         "test_midi.cpp": ["engine/Output.cpp", "engine/Engine.cpp", "engine/Synth.cpp", "safety/Safety.cpp"],
-         "test_settings.cpp": ["engine/Output.cpp", "safety/Safety.cpp", "config/Store.cpp", "config/Settings.cpp", "engine/Synth.cpp"],
-         "test_core.cpp": ["engine/Output.cpp", "safety/Safety.cpp"],
-         "test_ui.cpp": ["engine/Output.cpp", "engine/Engine.cpp", "engine/Synth.cpp", "safety/Safety.cpp", "ui/Screen.cpp", "ui/UI.cpp", "net/WebBridge.cpp", "config/Store.cpp", "config/Settings.cpp"],
-         "test_boot.cpp": ["engine/Output.cpp", "engine/Engine.cpp", "engine/Synth.cpp", "safety/Safety.cpp", "ui/Screen.cpp", "ui/UI.cpp", "net/WebBridge.cpp", "config/Store.cpp", "config/Settings.cpp"]}
+         "test_midi.cpp": ["engine/Output.cpp", "engine/Engine.cpp", "engine/Synth.cpp", "safety/Safety.cpp", "engine/Qcw.cpp"],
+         "test_settings.cpp": ["engine/Output.cpp", "safety/Safety.cpp", "engine/Qcw.cpp", "config/Store.cpp", "config/Settings.cpp", "engine/Synth.cpp"],
+         "test_core.cpp": ["engine/Output.cpp", "safety/Safety.cpp", "engine/Qcw.cpp"],
+         "test_ui.cpp": ["engine/Output.cpp", "engine/Engine.cpp", "engine/Synth.cpp", "safety/Safety.cpp", "engine/Qcw.cpp", "ui/Screen.cpp", "ui/UI.cpp", "net/WebBridge.cpp", "config/Store.cpp", "config/Settings.cpp"],
+         "test_boot.cpp": ["engine/Output.cpp", "engine/Engine.cpp", "engine/Synth.cpp", "safety/Safety.cpp", "engine/Qcw.cpp", "ui/Screen.cpp", "ui/UI.cpp", "net/WebBridge.cpp", "config/Store.cpp", "config/Settings.cpp"]}
 HEADERS = ["esp_attr.h", "esp_timer.h", "esp_partition.h", "esp_rom_crc.h", "freertos/FreeRTOS.h"]
 for cc in (["g++"], ["clang++"], [sys.executable, "-m", "ziglang", "c++"]):
     if len(cc) > 1 or shutil.which(cc[0]):

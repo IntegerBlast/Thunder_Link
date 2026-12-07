@@ -291,10 +291,10 @@ int main()
         EnvLib lb = {}; lb.magic = EnvLib::MAGIC; lb.used = 0b101; lb.user[0] = {10, 200, 40, 30, 300}; lb.user[2] = {0, 0, 100, 0, 5000};
         lb.use[1] = 1; lb.use[4] = 3;
         CHECK(Settings::saveEnvLib(lb) == R::OK && Settings::init() && !memcmp(&Settings::envLib(), &lb, sizeof(lb)), "enregistrees, relues");
-        CHECK(!Settings::midiPro() && Settings::saveMidiPro(true) == R::OK && Settings::init() && Settings::midiPro() && !memcmp(&Settings::envLib(), &lb, sizeof(lb)), "tableau MIDI pro, enveloppes intactes");
+        CHECK(!Settings::midiPro() && Settings::saveDashboard(Settings::DASH_PRO) == R::OK && Settings::init() && Settings::midiPro() && !memcmp(&Settings::envLib(), &lb, sizeof(lb)), "tableau MIDI pro, enveloppes intactes");
         CHECK(Settings::saveEnvLib(lb) == R::OK && Settings::init() && Settings::midiPro(), "enveloppes enregistrees : tableau pro garde");
-        arm(0); CHECK(Settings::saveMidiPro(false) == R::ARMED && Settings::midiPro(), "tableau : bobine armee"); Safety::disarm(0);
-        CHECK(Settings::saveMidiPro(false) == R::OK && Settings::init() && !Settings::midiPro(), "tableau simple");
+        arm(0); CHECK(Settings::saveDashboard(Settings::DASH_SIMPLE) == R::ARMED && Settings::midiPro(), "tableau : bobine armee"); Safety::disarm(0);
+        CHECK(Settings::saveDashboard(Settings::DASH_SIMPLE) == R::OK && Settings::init() && !Settings::midiPro(), "tableau simple");
         static uint32_t big[Settings::MAX_PLAYLIST];
         for (uint32_t i = 0; i < Settings::MAX_PLAYLIST; i++) big[i] = 5000 + i;
         CHECK(Settings::savePlaylist(big, Settings::MAX_PLAYLIST) == R::OK && Settings::init() && !memcmp(&Settings::envLib(), &lb, sizeof(lb)), "playlist pleine : enveloppes intactes");
@@ -343,8 +343,8 @@ int main()
         CHECK(Settings::saveOutputs(m) == R::OK && Settings::init() && Settings::output(0) == 2 && Settings::output(5) == 3, "enregistre, relu");
         CHECK(Settings::saveOutputs(dup) == R::INVALID && Settings::saveOutputs(big) == R::INVALID && Settings::output(0) == 2, "refus");
         arm(0); CHECK(Settings::saveOutputs(m) == R::ARMED, "bobine armee"); Safety::disarm(0);
-        CHECK(Settings::saveMidiPro(true) == R::OK && Settings::init() && Settings::output(0) == 2 && Settings::midiPro(), "avec le tableau pro : intact");
-        CHECK(Settings::saveMidiPro(false) == R::OK, "");
+        CHECK(Settings::saveDashboard(Settings::DASH_PRO) == R::OK && Settings::init() && Settings::output(0) == 2 && Settings::midiPro(), "avec le tableau pro : intact");
+        CHECK(Settings::saveDashboard(Settings::DASH_SIMPLE) == R::OK, "");
     }
     printf("Noms des bobines\n");
     {

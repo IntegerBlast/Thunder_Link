@@ -22,8 +22,8 @@ Six tuiles :
 
 | Tuile | Rôle |
 |---|---|
-| TRANSIENT, MIDI, LECTEUR | Les trois façons de jouer |
-| PARAMÈTRES | Bobines, profils, Wi-Fi, couleurs, tableau MIDI, câblage, documentation |
+| TRANSIENT, MIDI, LECTEUR | Les trois façons de jouer (en mode QCW, la tuile MIDI devient QCW) |
+| PARAMÈTRES | Bobines, profils, Wi-Fi, couleurs, mode (tableau MIDI ou QCW), câblage, documentation |
 | ÉTAT | Mode et marche ; jauges « charge » (bobine la plus chargée par rapport à sa limite) et « armées ». Toucher : marche ou arrêt du mode affiché |
 | ARRÊT D'URGENCE | Coupe tout et désarme ; il faut ensuite acquitter puis réarmer |
 
@@ -50,10 +50,33 @@ Entrées : **USB** (avec le [logiciel PC](LOGICIEL_PC.md)), **prise DIN**, et le
   les bobines cochées ; ENREGISTRER la range dans PERSO 1 à 6 (supprimable).
 - Fiche de chaque bobine : numéro (jauge quand elle joue), notes reçues, ontime et fréquence jouées.
 - Au-dessus des fiches : pourquoi rien ne joue (aucun MIDI, pas lancé, pas armé, ontime à 0).
-- **Tableau MIDI** (PARAMÈTRES > TABLEAU MIDI) : SIMPLE, ou **PRO** façon table de mixage — faders d'ontime et
+- **Tableau MIDI** (PARAMÈTRES > MODE) : SIMPLE, ou **PRO** façon table de mixage — faders d'ontime et
   d'enveloppe, interrupteurs **LIVE / PRESET** et **TOUTES / INDIVIDUEL** (bobine choisie sur sa fiche).
   Le réglage LIVE n'est pas enregistré : il est effacé à l'allumage.
 - Canaux, enveloppes et instrument s'enregistrent seuls, 1,5 s après le dernier changement.
+
+## QCW
+
+Pour une bobine **QCW** (à rampe) : PARAMÈTRES > MODE > **QCW**, toutes les bobines désarmées. La bobine 2 devient
+la QCW : sa sortie (sortie 2, GPIO19 par défaut) donne l'**ontime** au driver, celle de la bobine 3 (sortie 3,
+GPIO21) le **PWM du buck** à 31,25 kHz, à filtrer côté buck. La bobine 3 ne s'arme plus (« BUCK QCW ») ; les
+branchements, qui suivent BOBINES > SORTIE, sont rappelés à droite de la page QCW.
+
+Un tir, d'après le générateur de rampe de Finn Hammer : buck au niveau WICK pendant 2 ms, ontime haut à 1 ms,
+montée de WICK à WICK + AMPLITUDE, descente à 0, ontime coupé 1 ms après.
+
+| Fader | Rôle |
+|---|---|
+| WICK | Niveau du buck avant la rampe (1 à 50 / 255) |
+| ONTIME | Durée du tir, 3 à 23,6 ms |
+| AMPLITUDE | Hauteur de la rampe (crête au plus 253 / 255) ; 0 à l'allumage |
+| DESCENTE | Durée de la descente en % de la montée (5 à 100 %, 20 % au départ) ; l'ontime ne change pas |
+| TIRS/S | Cadence en marche, 1 à 25 tirs par seconde |
+
+- Appui long sur la bobine QCW : armer. **TIR** : un seul tir. **Triangle** : TIRS/S tirs par seconde.
+- En haut : la forme du tir (buck en orange, ontime en dessous). À droite : crête du buck, duty, branchements.
+- Les profils des bobines ne s'appliquent pas à la QCW ; ses plafonds sont fixes (voir [Sécurité](SECURITE.md), « Mode QCW »).
+- Revenir à SIMPLE ou PRO (bobines désarmées) rend leurs rôles normaux aux bobines 2 et 3.
 
 ## Lecteur
 
@@ -80,7 +103,7 @@ s'entendent tout de suite si le titre joue.
 | PROFILS | Ontime min et max, offtime min, duty max, voix, canaux ; créer, dupliquer, supprimer |
 | WI-FI | Réseau THUNDER-LINK pour le téléphone, ou box pour un PC fixe |
 | COULEURS | Six palettes ; les couleurs des bobines ne changent jamais |
-| TABLEAU MIDI | SIMPLE ou PRO |
+| MODE | Tableau MIDI SIMPLE ou PRO, ou QCW (voir [QCW](#qcw)) ; bobines désarmées pour passer en QCW ou en sortir |
 | CÂBLAGE | Schémas de branchement, dessinés à partir des broches du programme |
 | DOCUMENTATION | Le manuel |
 

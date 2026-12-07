@@ -84,7 +84,7 @@ if(r.ok){token=await r.text();sessionStorage.setItem("t",token);$("code").value=
 async function tick(){if(!token){ask(true)}else try{const a=new AbortController(),to=setTimeout(()=>a.abort(),1500),q=await fetch("/api/state",{signal:a.signal,headers:{"X-Token":token}});
 if(q.status==403){clearTimeout(to);token="";sessionStorage.removeItem("t");if(EMBEDDED)location.reload();else ask(true)}else{const s=await q.json();clearTimeout(to);fails=0;ask(false);
 const m=$("msg");m.className=s.trips?"bad":(s.cond||!s.estop)?"warn":"";
-m.textContent=s.trips?"!! "+why(s.trips)+" : acquitter sur l'écran":s.cond?why(s.cond):(s.estop?"PRÊT":"PRÊT // E-STOP DÉSACTIVÉ")+(s.run?" // "+(s.mode?"MIDI":"TRANSIENT")+" EN MARCHE":"");
+m.textContent=s.trips?"!! "+why(s.trips)+" : acquitter sur l'écran":s.cond?why(s.cond):(s.estop?"PRÊT":"PRÊT // E-STOP DÉSACTIVÉ")+(s.run?" // "+(s.mode==2?"QCW":s.mode?"MIDI":"TRANSIENT")+" EN MARCHE":"");
 $("midi").textContent="USB "+s.usb+" // DIN "+s.din+" // VOIX "+s.voices;
 const top=Math.max(...s.coils.map(c=>c.max));note.top(100);note.show(s.note);all[0].top(top);
 all.forEach((r,f)=>r.show(Math.max(...s.coils.map(c=>c.p[f]))));

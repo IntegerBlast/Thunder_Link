@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <atomic>
 #include "../Config.h"
+#include "../hal/RMTOut.h"
 
 class Safety
 {
@@ -49,6 +50,15 @@ public:
     static void setUsable(uint32_t mask);
     static uint32_t usableMask() { return usable; }
 
+    // Mode QCW (bobine 2 : ontime, sortie de la bobine 3 : buck ; voir engine/Qcw.h).
+    // Seulement toutes bobines desarmees ; sinon rien ne change (false).
+    static bool setQcw(bool on);
+    static inline __attribute__((always_inline)) bool qcwMode() { return qcw; }
+    // Relie les deux broches QCW a leurs canaux et lance les deux sequences, seulement
+    // en mode QCW, bobine 2 armee, sans arret memorise : verifie sous le verrou des
+    // arrets, rien ne peut passer entre la verification et le depart.
+    static bool startQcw(RMTOut::Sequence& on, RMTOut::Sequence& buck);
+
     static inline __attribute__((always_inline)) bool isArmed(uint32_t coil)
     {
         return (armed >> coil) & 1;
@@ -65,6 +75,7 @@ private:
     static volatile uint32_t usable;
     static volatile uint32_t tripped;
     static volatile uint32_t conditions;
+    static volatile bool qcw;
     // 32 bits (us, modulo) : lecture/ecriture indivisibles entre coeurs.
     static std::atomic<uint32_t> screenUS, engineUS;
     static std::atomic<bool> screenSeen, engineSeen;

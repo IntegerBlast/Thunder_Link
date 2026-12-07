@@ -181,6 +181,7 @@ int main()
     memset(flash, 0xff, sizeof(flash));
     flashGuard = [] { return Safety::armedMask() == 0; };
     for (uint32_t i = 0; i < COIL_COUNT; i++) Output::all[i].init(i);
+    Qcw::init();
     Settings::init();
     { CoilProfile q; q.setDefault("Essai"); q.maxOntimeUS = 100; q.maxDutyPerm = 50; CHECK(Settings::save(0, q) == Settings::Result::OK, "profil"); }
     Engine::init();
@@ -1173,6 +1174,86 @@ int main()
         ui.screen.clipped = cb;
     }
 
+    printf("Mode QCW : PARAMETRES > MODE, page QCW, tir, marche\n");
+    {
+        for (uint32_t c = 0; c < COIL_COUNT; c++) Safety::disarm(c);
+        if (Engine::isRunning()) Engine::stop();
+        Safety::acknowledge();
+        run(500000);
+        goHome(); scr.log.clear(); tap(UI::homeRect(3)); run(900000);
+        CHECK(ui.currentPage() == UI::SETUP && scr.has("SIMPLE") && scr.has("QCW") && !UI::qcwLayout, "choix SIMPLE / PRO / QCW");
+        CHECK(Safety::arm(2) == Safety::ArmResult::OK, "armement");
+        tap(UI::midiModeRect(2)); run(600000);
+        CHECK(!UI::qcwLayout && !Safety::qcwMode() && strstr(ui.message(), "Désarmer"), "QCW refuse bobine armee : %s", ui.message());
+        Safety::disarm(2); run(300000);
+        tap(UI::midiModeRect(2)); run(600000);
+        CHECK(UI::qcwLayout && Safety::qcwMode() && !UI::proLayout && strstr(ui.message(), "QCW"), "QCW choisi");
+        CHECK(!((Safety::usableMask() >> Qcw::BUCK_COIL) & 1) && Safety::arm(Qcw::BUCK_COIL) == Safety::ArmResult::UNUSED, "bobine 3 : sortie du buck");
+        run(2000000);
+        CHECK(Settings::qcw() && Settings::dashboard() == Settings::DASH_QCW, "QCW enregistre");
+        scr.log.clear(); goHome(); run(1500000);
+        CHECK(scr.has("\"QCW\""), "tuile QCW");
+        tap(UI::homeRect(1)); run(1500000);
+        CHECK(ui.currentPage() == UI::QCW && scr.has("WICK") && scr.has("ONTIME") && scr.has("AMPLITUDE") && scr.has("DESCENTE") && scr.has("TIRS/S") && scr.has("\"TIR\""), "page QCW");
+        CHECK(ui.qcw().amplitude == 0, "amplitude 0 au depart");
+        CHECK(scr.has("ONTIME : SORTIE 2") && scr.has("BUCK : SORTIE 3") && scr.has("GPIO19 / GPIO21"), "branchements affiches");
+        CHECK(scr.has("14.0 ms") && scr.has("20 %"), "ONTIME 14 ms, DESCENTE 20 %% au depart");
+        auto qf = [&](int k, int y) { UI::Rect r = UI::qcwFaderRect(k); int x = r.x + r.w / 2;
+            scr.touch(x, (UI::QCW_TOP + UI::QCW_BOTTOM) / 2, true); run(200000); scr.fx = Screen::sx(x); scr.fy = y; run(400000); scr.touch(x, y, false); run(300000); };
+        qf(1, UI::QCW_TOP - 20);    CHECK(ui.qcw().onTimeUS == QCW_MAX_ON_US, "ontime max %u", (unsigned) ui.qcw().onTimeUS);
+        qf(1, UI::QCW_BOTTOM + 20); CHECK(ui.qcw().onTimeUS == QcwParams::MIN_ON_US, "ontime min %u", (unsigned) ui.qcw().onTimeUS);
+        qf(1, (UI::QCW_TOP + UI::QCW_BOTTOM) / 2); CHECK(ui.qcw().onTimeUS >= 12600 && ui.qcw().onTimeUS <= 14400 && (ui.qcw().onTimeUS - QcwParams::MIN_ON_US) % QcwParams::ON_STEP_US == 0, "ontime au milieu %u", (unsigned) ui.qcw().onTimeUS);
+        const uint32_t onMid = ui.qcw().onTimeUS;
+        qf(3, UI::QCW_TOP - 20);    CHECK(ui.qcw().downPct == 100 && ui.qcw().onUS() == onMid && scr.has("100 %"), "descente max %u", (unsigned) ui.qcw().downPct);
+        qf(3, UI::QCW_BOTTOM + 20); CHECK(ui.qcw().downPct == 5 && ui.qcw().onUS() == onMid, "descente min %u", (unsigned) ui.qcw().downPct);
+        qf(3, (UI::QCW_TOP + UI::QCW_BOTTOM) / 2); CHECK(ui.qcw().downPct >= 50 && ui.qcw().downPct <= 55 && ui.qcw().downPct % 5 == 0, "descente au milieu %u", (unsigned) ui.qcw().downPct);
+        qf(2, (UI::QCW_TOP + UI::QCW_BOTTOM) / 2); CHECK(ui.qcw().amplitude >= 120 && ui.qcw().amplitude <= 132, "amplitude au milieu %u", (unsigned) ui.qcw().amplitude);
+        qf(0, UI::QCW_TOP - 20);    CHECK(ui.qcw().wick == QCW_MAX_WICK && ui.qcw().peak() <= QCW_MAX_LEVEL, "wick max");
+        qf(0, UI::QCW_BOTTOM + 20); CHECK(ui.qcw().wick == 1, "wick min");
+        qf(4, UI::QCW_TOP - 20);    CHECK(ui.qcw().bps == 25, "25 tirs/s");
+
+        const uint32_t s0 = Qcw::shots();
+        tap(UI::qcwShotRect()); run(300000);
+        CHECK(Qcw::shots() == s0 && strstr(ui.message(), "Armer"), "TIR bobine desarmee : refuse");
+        holdArm(Qcw::COIL);
+        CHECK(Safety::isArmed(Qcw::COIL), "QCW armee (appui long)");
+        clearPins();
+        tap(UI::qcwShotRect()); run(300000);
+        CHECK(Qcw::shots() == s0 + 1, "TIR : un tir (%u)", (unsigned) (Qcw::shots() - s0));
+        CHECK(ch[Qcw::CH_ON].pin.size() == 1 && ch[Qcw::CH_ON].pin[0].on == ui.qcw().onUS(), "ontime du tir");
+        CHECK(ch[Qcw::CH_BUCK].pin.size() > 100, "PWM du buck");
+        CHECK(ch[Qcw::COIL].pin.empty() && ch[Qcw::BUCK_COIL].pin.empty(), "rien sur les canaux normaux des bobines 2 et 3");
+
+        // Ni Transient ni MIDI sur les sorties de la QCW, meme bobine 2 armee.
+        TransientParams tp; tp.ontimeUS = 50; tp.freqHz = 100;
+        Engine::setTransient(tp);
+        const uint32_t f0 = Output::all[Qcw::COIL].stats().fired;
+        CHECK(Engine::start(Engine::TRANSIENT), "Transient");
+        run(500000);
+        CHECK(Output::all[Qcw::COIL].stats().fired == f0 && Qcw::shots() == s0 + 1, "Transient : la QCW ne tire pas");
+        Engine::stop(); Engine::setTransient(TransientParams()); run(200000);
+
+        tapRun(); run(200000);
+        const uint32_t sa = Qcw::shots();
+        run(1000000);
+        const uint32_t n = Qcw::shots() - sa;
+        CHECK(Engine::isRunning(Engine::QCW) && n >= 24 && n <= 26, "marche : %u tirs en 1 s", (unsigned) n);
+        tapRun(); run(300000);
+        const uint32_t s1 = Qcw::shots();
+        run(500000);
+        CHECK(!Engine::isRunning() && Qcw::shots() == s1, "arret : plus de tir");
+
+        goHome(); tap(UI::homeRect(3)); run(900000);
+        tap(UI::midiModeRect(0)); run(600000);
+        CHECK(UI::qcwLayout && Safety::qcwMode(), "retour refuse : QCW armee");
+        Safety::disarm(Qcw::COIL); run(300000);
+        tap(UI::midiModeRect(0)); run(600000);
+        CHECK(!UI::qcwLayout && !Safety::qcwMode() && ((Safety::usableMask() >> Qcw::BUCK_COIL) & 1), "retour SIMPLE : bobine 3 en service");
+        run(2000000);
+        CHECK(!Settings::qcw() && Settings::dashboard() == Settings::DASH_SIMPLE, "SIMPLE enregistre");
+        goHome(); run(500000);
+    }
+
     if (const char* path = getenv("UI_DUMP"))
     {
         FILE* f = fopen(path, "w");
@@ -1188,7 +1269,7 @@ int main()
         tap(UI::backRect()); run(600000); goMenu(3); run(800000); dump("profils"); tap(UI::listRect(1)); run(800000); dump("profil"); tap(UI::fieldRect(UI::FIELD_CHANNELS)); run(1200000); dump("canauxprofil"); tap(UI::backRect()); run(700000); tap(UI::fieldRect(0)); run(1200000); dump("clavier"); tap(UI::backRect()); run(600000); tap(UI::fieldRect(4)); run(900000); type("7.", true); run(300000); dump("nombre");
         // Tableau MIDI PRO : boutons sur la ligne du triangle, fiches basses, faders ONTIME et enveloppe live.
         { goHome(); tap(UI::homeRect(3)); run(900000);
-          CHECK(ui.currentPage() == UI::SETUP && scr.has("TABLEAU MIDI") && scr.has("SIMPLE") && !UI::proLayout, "option tableau MIDI");
+          CHECK(ui.currentPage() == UI::SETUP && scr.has("QCW") && scr.has("SIMPLE") && !UI::proLayout, "option tableau MIDI");
           tap(UI::midiModeRect(1)); run(600000); CHECK(UI::proLayout && strstr(ui.message(), "PRO"), "pro choisi");
           goMenu(1); run(1500000);
           CHECK(ui.currentPage() == UI::MIDI && scr.has("ATTACK") && scr.has("ONTIME") && UI::midiCardRect(0).h < 120 && UI::channelsRect().y == UI::runRect().y && UI::gearRect().y == UI::runRect().y, "tableau pro");
@@ -1237,6 +1318,11 @@ int main()
           run(2000000); CHECK(Settings::midiPro(), "enregistre");
           goHome(); tap(UI::homeRect(3)); run(900000); tap(UI::midiModeRect(0)); run(600000); CHECK(!UI::proLayout, "retour simple");
           run(2000000); CHECK(!Settings::midiPro(), "simple enregistre"); }
+        // Mode QCW : apercus (parametres, accueil, page QCW armee), puis retour SIMPLE.
+        { for (uint32_t c = 0; c < COIL_COUNT; c++) Safety::disarm(c); if (Engine::isRunning()) Engine::stop(); run(300000);
+          goHome(); tap(UI::homeRect(3)); run(900000); tap(UI::midiModeRect(2)); run(1500000); dump("parametres_qcw");
+          goHome(); run(1500000); dump("accueil_qcw"); tap(UI::homeRect(1)); run(1500000); holdArm(Qcw::COIL); run(1500000); dump("qcw");
+          Safety::disarm(Qcw::COIL); run(300000); goHome(); tap(UI::homeRect(3)); run(900000); tap(UI::midiModeRect(0)); run(2500000); goHome(); run(600000); }
         tap(UI::backRect()); run(600000); tap(UI::backRect()); run(600000); tap(UI::backRect()); run(600000); goMenu(1); run(1500000); for (int b : {0x90, 60, 100, 0x99, 36, 100}) Engine::midiByte(Engine::USB, (uint8_t) b, simUS); run(100000); dump("midi"); tap(UI::channelsRect()); run(2000000); dump("canaux"); tap(UI::backRect()); run(800000); tap(UI::gearRect()); run(1500000); dump("enveloppes"); tap(UI::envCellRect(1)); run(1500000); dump("enveloppe"); tap(UI::backRect()); run(600000); tap(UI::envCellRect(2)); run(1500000); dump("enveloppe_pad"); tap(UI::backRect()); run(600000); dump("enveloppes_perso"); tap(UI::envCellRect(6)); run(1500000); dump("enveloppe_perso"); tap(UI::backRect()); run(600000); tap(UI::newEnvRect()); run(1500000); tap(UI::envCoilRect(2)); run(1500000); dump("nouvelle_enveloppe"); tap(UI::backRect()); run(600000); tap(UI::envCellRect(2)); run(1500000); tap(UI::backRect()); run(600000); tap(UI::backRect()); run(600000); WebBridge::post({WebCommand::NOTE, -1, 0, 80}); holdArm(0); holdArm(2); tapRun(); run(900000); for (int b : {0x90, 60, 127, 0x90, 64, 127, 0x90, 67, 127}) Engine::midiByte(Engine::USB, (uint8_t) b, simUS); run(900000); dump("notes"); tapRun(); for (uint32_t c = 0; c < COIL_COUNT; c++) Safety::disarm(c); run(300000); tap(UI::backRect()); run(600000); goMenu(4); run(900000); tap(UI::wifiRect()); run(400000); dump("wifi"); tap(UI::wifiRect()); run(300000); uint32_t cb = ui.screen.clipped; tap(UI::boxRect()); run(1200000); ui.screen.clipped = cb; dump("reseaux"); tap(UI::listRect(0)); run(1500000); tap(UI::shiftRect()); run(900000); dump("symboles"); tap(UI::backRect()); run(600000); ui.screen.clipped = cb;
         Safety::trip(Safety::WEB_STOP); Engine::stop(); run(800000); dump("arret");
         Safety::acknowledge(); run(300000); tap(UI::backRect()); run(800000); dump("accueil_arret");

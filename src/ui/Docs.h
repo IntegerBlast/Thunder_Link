@@ -190,9 +190,19 @@ static const Page MANUAL[] = {
      "en direct, ENREGISTRER = PERSO dans la liste (supprimable).\n"
      "Fiche de chaque bobine : numéro (jauge quand elle joue), notes reçues, ontime et fréquence jouée.\n"
      "Au-dessus des fiches : pourquoi rien ne joue (aucun MIDI, pas lancé, pas armé, ontime à 0).\n"
-     "Paramètres > TABLEAU MIDI : PRO = faders ontime et enveloppe, interrupteurs LIVE / PRESET et "
+     "Paramètres > MODE : PRO = faders ontime et enveloppe, interrupteurs LIVE / PRESET et "
      "TOUTES / INDIVIDUEL (bobine choisie sur sa fiche), forme de l'enveloppe après le titre.\n"
      "Canaux, enveloppes et instrument s'enregistrent seuls."},
+    {"QCW",
+     "Paramètres > MODE > QCW (bobines désarmées) : la bobine 2 devient une QCW. Sa sortie donne l'ontime "
+     "(driver), celle de la bobine 3 le PWM du buck (31,25 kHz, filtré côté buck) ; la bobine 3 ne s'arme plus. "
+     "La tuile MIDI devient QCW.\n"
+     "Un tir (rampe de Finn Hammer) : buck au WICK 2 ms, ontime à 1 ms, rampe de WICK à WICK + AMPLITUDE, "
+     "descente à 0, ontime coupé 1 ms après. ONTIME : durée du tir. DESCENTE : durée de la descente en % "
+     "de la montée (20 % comme Hammer) ; la montée s'ajuste, l'ontime ne change pas.\n"
+     "Branchements à droite : ONTIME et BUCK, sortie et GPIO (BOBINES > SORTIE).\n"
+     "Appui long sur QCW : armer. TIR : un tir. Triangle : TIRS/S tirs par seconde.\n"
+     "Plafonds : ontime 23,6 ms, 25 tirs/s. Les profils ne s'appliquent pas à la QCW."},
     {"Lecteur",
      "Titres en MÉMOIRE puis ceux de la carte SD. Appui court : lire. Appui long : réglages du morceau.\n"
      "Case de gauche : playlist, avec le numéro de passage (ordre des appuis). À la fin d'un titre de la playlist, le suivant démarre.\n"
@@ -210,7 +220,8 @@ static const Page MANUAL[] = {
      "PROFILS : ontime min et max, offtime min, duty max, voix, canaux ; créer, dupliquer, supprimer.\n"
      "WI-FI : réseau THUNDER-LINK pour le téléphone, ou box du PC fixe.\n"
      "COULEURS : six palettes ; les couleurs des bobines ne changent jamais.\n"
-     "CÂBLAGE : schémas de branchement. DOCUMENTATION : ce manuel."},
+     "CÂBLAGE : schémas de branchement. DOCUMENTATION : ce manuel.\n"
+     "MODE : tableau MIDI SIMPLE ou PRO, ou QCW (voir la page QCW)."},
     {"Page web",
      "Téléphone : PARAMÈTRES > WI-FI, mode TÉLÉPHONE, Activer. Se connecter à THUNDER-LINK avec le code affiché, "
      "puis toucher « Se connecter au réseau ».\n"

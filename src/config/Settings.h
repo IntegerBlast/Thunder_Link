@@ -95,9 +95,13 @@ public:
     static const EnvLib& envLib() { return d.tail.envLib; }
     static Result saveEnvLib(const EnvLib& l);
 
-    // Tableau de bord MIDI : simple ou pro.
-    static bool midiPro() { return d.tail.midiPro == 1; }
-    static Result saveMidiPro(bool on);
+    // Mode (PARAMETRES) : 0 tableau MIDI simple, 1 tableau MIDI pro, 2 QCW (bobine 2 sur
+    // deux sorties, voir engine/Qcw.h).
+    static constexpr uint32_t DASH_SIMPLE = 0, DASH_PRO = 1, DASH_QCW = 2;
+    static uint32_t dashboard() { return d.tail.midiPro <= DASH_QCW ? d.tail.midiPro : DASH_SIMPLE; }
+    static bool midiPro() { return d.tail.midiPro == DASH_PRO; }
+    static bool qcw() { return d.tail.midiPro == DASH_QCW; }
+    static Result saveDashboard(uint32_t mode);
 
     // Cablage : sortie physique (0..5) de chaque bobine.
     static uint32_t output(uint32_t coil) { return d.tail.outputs[0] ? d.tail.outputs[coil < COIL_COUNT ? coil : 0] - 1u : coil; }
@@ -123,7 +127,7 @@ private:
         struct Tail
         {
             EnvLib  envLib;
-            uint8_t midiPro;    // tableau de bord MIDI : 0 simple, 1 pro
+            uint8_t midiPro;    // 0 tableau MIDI simple, 1 pro, 2 QCW (la 1.8.170 et avant : 2 = simple)
             uint8_t outputs[COIL_COUNT]; // sortie de chaque bobine + 1 ; tout a 0 : bobine n sur sortie n
             uint8_t spare[7 - COIL_COUNT];
         };

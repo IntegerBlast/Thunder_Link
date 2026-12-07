@@ -24,7 +24,7 @@ public:
 
     struct Rect { int x, y, w, h; bool has(int px, int py) const { return px >= x && px < x + w && py >= y && py < y + h; } };
 
-    enum Page { MENU, TRANSIENT, COILS, LIST, EDIT, KEYS, MIDI, MATRIX, ENVS, ENVEDIT, CHANS, WIFI, SCAN, PLAYER, LETTERS, SONG, MPARAM, TRACKS, SETUP, TRACKCH, THEME, DOC, ENVNEW, OUTPICK, PAGE_COUNT };
+    enum Page { MENU, TRANSIENT, COILS, LIST, EDIT, KEYS, MIDI, MATRIX, ENVS, ENVEDIT, CHANS, WIFI, SCAN, PLAYER, LETTERS, SONG, MPARAM, TRACKS, SETUP, TRACKCH, THEME, DOC, ENVNEW, OUTPICK, QCW, PAGE_COUNT };
     Page currentPage() const { return page; }
     // Reglages affiches : ceux de la cible.
     const TransientParams& params() const { return target < 0 ? p : q[target]; }
@@ -48,7 +48,16 @@ public:
     static Rect proLiveSwitch();      // interrupteur LIVE / PRESET
     static Rect proTargetSwitch();    // interrupteur TOUTES / INDIVIDUEL (bobine choisie sur sa fiche)
     bool presetOn() const { return presetMode; }
-    static Rect midiModeRect(int k);  // PARAMETRES : tableau MIDI simple (0) / pro (1)
+    static Rect midiModeRect(int k);  // PARAMETRES : tableau MIDI simple (0) / pro (1) / QCW (2)
+    // Mode QCW : bobine 2 sur deux sorties (ontime + buck), tuile QCW a la place de MIDI.
+    static bool qcwLayout;
+    static constexpr int QCW_TOP = 216, QCW_BOTTOM = 300; // course des faders QCW (y)
+    static Rect qcwGraphRect();       // forme du tir
+    static Rect qcwFaderRect(int k);  // 0 WICK, 1 ONTIME, 2 AMPLITUDE, 3 DESCENTE, 4 TIRS/S
+    static Rect qcwValueRect(int k);
+    static Rect qcwShotRect();        // TIR : un tir
+    static Rect qcwCoilRect();        // la bobine QCW (appui long : armer)
+    const QcwParams& qcw() const { return qp; }
     uint32_t liveCoils() const { return liveMask; }
     uint32_t coilOntime(int c) const { return coilNote[c]; }
     int liveTarget() const { return liveSel; }
@@ -140,7 +149,7 @@ public:
     static Rect ackRect();
     static Rect coilRect(int coil);
     static Rect midiCardRect(int coil); // page MIDI : fiche de la bobine
-    Rect coilBox(int c) const { return page == MIDI ? midiCardRect(c) : page == MENU ? homeCoilRect(c) : coilRect(c); }
+    Rect coilBox(int c) const { return page == MIDI ? midiCardRect(c) : page == MENU ? homeCoilRect(c) : page == QCW ? (c == (int) Qcw::COIL ? qcwCoilRect() : Rect{0, 0, 0, 0}) : coilRect(c); }
     static Rect homeRect(int i);     // accueil : 6 tuiles (TRANSIENT, MIDI, LECTEUR, PARAMETRES, ETAT, libre)
     static Rect homeCoilRect(int c); // accueil : bobines en bas
     static Rect coilCountRect();     // BOBINES : 4 ou 6 bobines
@@ -208,10 +217,10 @@ private:
     void neon(const Rect& r, uint16_t color, uint16_t glow);
     void button(const Rect& r, const char* label, bool on, int font = BIG);
     void go(Page to);
-    bool hasCoilRow() const { return page == MENU || page == TRANSIENT || page == MIDI; }
+    bool hasCoilRow() const { return page == MENU || page == TRANSIENT || page == MIDI || page == QCW; }
     bool hasRun() const { return (hasCoilRow() && page != MENU) || page == COILS; } // accueil : dans la tuile ETAT
     int  rows() const { return page == TRANSIENT ? ROWS : page == MIDI && !proLayout ? 1 : 0; }
-    Engine::Mode runMode() const { return page == TRANSIENT ? Engine::TRANSIENT : page == MIDI ? Engine::MIDI : Engine::mode(); }
+    Engine::Mode runMode() const { return page == TRANSIENT ? Engine::TRANSIENT : page == MIDI ? Engine::MIDI : page == QCW ? Engine::QCW : Engine::mode(); }
     void pushTransient(int row);
     void clampTransient();
     uint32_t effectiveOntime(uint32_t coil) const;
@@ -268,6 +277,16 @@ private:
     bool numeric() const { return keyField != 0 && keyField != KEY_WIFI && keyField != KEY_COIL; }
     int nameCoil = 0;
     int outCoil = 0;                    // page SORTIE : bobine dont on choisit la sortie
+    // QCW : reglages du tir (memoire vive, comme le Transient), fader tenu.
+    QcwParams qp;
+    int      qcwK = -1;
+    void     touchQcw(int64_t nowUS);
+    void     qcwFaderTo(int y);
+    float    qcwPos(int k) const;
+    void     qcwText(int k, char* s, size_t n) const;
+    bool     drawQcw(int i);
+    void     setDashboard(uint32_t mode, int64_t nowUS);
+    uint32_t dashboard() const { return qcwLayout ? Settings::DASH_QCW : proLayout ? Settings::DASH_PRO : Settings::DASH_SIMPLE; }
     bool drawOutPick(int i);
     void touchOutPick(int64_t nowUS);
     const char* midiHint() const;
