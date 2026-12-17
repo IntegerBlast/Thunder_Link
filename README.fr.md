@@ -2,7 +2,8 @@
 
 **Interrupteur pour bobines Tesla sur ESP32, avec écran tactile Nextion 7 pouces.**
 Jusqu'à 6 bobines commandées par fibre optique : mode Transient, MIDI en direct (USB et prise DIN),
-lecteur de fichiers MIDI (mémoire interne et carte microSD), **pilotage d'une bobine QCW** (ontime et rampe du buck), page web de contrôle,
+lecteur de fichiers MIDI (mémoire interne et carte microSD), **notes d'un morceau réparties sur plusieurs bobines**,
+**pilotage d'une bobine QCW** (ontime et rampe du buck), page web de contrôle,
 et un logiciel PC qui sert de pont MIDI et met à jour le boîtier.
 
 *[English version](README.md)* — l'écran, la page web et le logiciel publiés sont en anglais ; cette documentation française donne les libellés français.
@@ -82,8 +83,10 @@ en haut de l'écran) ; il est activé dans les sources publiées.*
 - **Armement bobine par bobine** (appui long) ; à l'allumage tout est désarmé et l'ontime vaut 0.
 - **Transient** : ontime, fréquence (1 à 1000 Hz), cycles par salve, pause entre salves.
 - **MIDI en direct** par USB (avec le logiciel PC) ou par prise **DIN** : matrice canaux → bobines,
-  enveloppes par instrument, enveloppes personnelles PERSO 1 à 6, tableau **SIMPLE** ou **PRO**
-  (faders, réglages LIVE / PRESET, TOUTES / INDIVIDUEL), ontime par bobine.
+  enveloppes par instrument, enveloppes personnelles PERSO 1 à 6, tableau **SIMPLE** ou **PRO**, ontime par bobine.
+- **Notes réparties sur les bobines** : le morceau est décomposé note par note et chaque note part vers
+  une bobine (registres grave / médium / aigu, ou notes données à la main sur la grille du tableau PRO ;
+  voir [Notes réparties sur les bobines](#notes-réparties-sur-les-bobines) plus bas).
 - **Mode QCW** : une bobine QCW pilotée sur deux sorties, l'ontime du driver et le PWM de rampe du buck
   (voir [Mode QCW](#mode-qcw) plus bas).
 - **Lecteur de fichiers MIDI** en mémoire interne (environ 2,4 Mo) et sur carte microSD : liste A–Z, playlist, boucle, aléatoire,
@@ -94,6 +97,25 @@ en haut de l'écran) ; il est activé dans les sources publiées.*
   de musique et l'envoie à la carte par USB ; bouton **METTRE À JOUR LE BOÎTIER** (sauvegarde des
   réglages, écriture, relecture) et installation complète d'une carte neuve.
 - **Aide à l'écran** : schémas de câblage dessinés à partir des broches du programme, et manuel.
+
+## Notes réparties sur les bobines
+
+Nouveau en **1.9.175**. Thunder Link **décompose le fichier MIDI note par note et répartit les notes sur
+plusieurs bobines** : un accord joué par un seul instrument peut sonner sur trois bobines à la fois, une note
+chacune, au lieu d'arriver en entier sur la même bobine.
+
+- **Registres** (PARAMÈTRES > BOBINES, colonne REGISTRE) : chaque bobine reçoit un registre, TOUS, GRAVE, MÉDIUM
+  ou AIGU. Quand un canal va à plusieurs bobines, chaque note part vers **une seule** bobine de son registre (la
+  moins occupée). Les frontières entre grave, médium et aigu se calent sur la note la plus grave et la plus aiguë
+  du morceau. Seules les bobines armées reçoivent des notes. Tout à TOUS : chaque bobine du canal joue tout.
+- **Grille des notes du tableau PRO** (page MIDI) : une ligne par note ; les notes jouées défilent à la couleur de
+  la bobine qui les joue (rayures si plusieurs). On glisse le doigt pour choisir des notes, puis on touche la fiche
+  d'une bobine pour les lui donner : elles passent avant les registres. Toucher encore la même bobine les remet
+  en AUTO.
+
+<p align="center">
+  <img src="docs/fr/images/midi_pro.png" alt="Tableau MIDI PRO : fiches des bobines en haut, fader ONTIME, grille des notes de C2 à B5 avec les notes données aux bobines en couleur, et une note qui défile à la couleur de la bobine 2" width="70%">
+</p>
 
 ## Mode QCW
 
@@ -183,6 +205,7 @@ Pas encore fait ou pas encore essayé :
 
 | Sujet | État |
 |---|---|
+| Notes réparties sur les bobines (registres, grille du tableau PRO) | Essayé en simulation, **pas encore sur une carte** |
 | Arrêt d'urgence physique (GPIO34) | Activé dans ces sources, **pas encore essayé** sur une carte |
 | Fichier d'écran Nextion propre au projet | Pas encore fait : on utilise celui de Syntherrupter |
 

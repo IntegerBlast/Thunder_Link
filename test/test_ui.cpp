@@ -1322,11 +1322,11 @@ int main()
           run(2500000); CHECK(Settings::keys().coil(48) == 2 && Settings::keys().coil(55) == 4 && Settings::keys().coil(49) == 0, "grille enregistree");
           // Defile : une note jouee se dessine a la couleur de sa bobine.
           holdArm(0); holdArm(1); tapRun(); run(600000);
-          scr.log.clear();
+          const size_t k0 = scr.log.size(); // pas de log.clear() : l'image midi_pro du README rejoue tout le journal
           for (int b2 : {0x90, 48, 100}) Engine::midiByte(Engine::USB, (uint8_t) b2, simUS);
           run(1500000);
           { char want[24]; snprintf(want, sizeof(want), ",%u", (0xFF8C1Au >> 19 & 31) << 11 | (0xFF8C1Au >> 10 & 63) << 5 | (0xFF8C1Au >> 3 & 31));
-            bool seen = false; for (auto& c : scr.log) seen |= c.rfind("fill", 0) == 0 && c.size() > strlen(want) && !c.compare(c.size() - strlen(want), strlen(want), want);
+            bool seen = false; for (size_t k = k0; k < scr.log.size(); k++) { const std::string& c = scr.log[k]; seen |= c.rfind("fill", 0) == 0 && c.size() > strlen(want) && !c.compare(c.size() - strlen(want), strlen(want), want); }
             CHECK(seen, "defile : C3 a la couleur de la bobine 2"); }
           dump("midi_pro");
           for (int b2 : {0x80, 48, 0}) Engine::midiByte(Engine::USB, (uint8_t) b2, simUS);

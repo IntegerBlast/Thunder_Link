@@ -2,7 +2,8 @@
 
 **Tesla coil interrupter on ESP32, with a 7 inch Nextion touch screen.**
 Up to 6 coils driven through optical fiber: Transient mode, live MIDI (USB and DIN socket),
-MIDI file player (internal memory and microSD card), **QCW coil driving** (ontime and buck ramp), a web control page,
+MIDI file player (internal memory and microSD card), **notes of a song split across several coils**,
+**QCW coil driving** (ontime and buck ramp), a web control page,
 and a PC program that works as a MIDI bridge and updates the interrupter.
 
 *[Version française](README.fr.md)*
@@ -82,8 +83,10 @@ at the top of the screen); it is enabled in the published sources.*
 - **Coil by coil arming** (long press); at power-up everything is disarmed and the ontime is 0.
 - **Transient**: ontime, frequency (1 to 1000 Hz), cycles per burst, pause between bursts.
 - **Live MIDI** over USB (with the PC program) or through a **DIN** socket: channels → coils matrix,
-  per-instrument envelopes, personal envelopes USER 1 to 6, **SIMPLE** or **PRO** desk
-  (faders, LIVE / PRESET settings, ALL / INDIVIDUAL), ontime per coil.
+  per-instrument envelopes, personal envelopes USER 1 to 6, **SIMPLE** or **PRO** desk, ontime per coil.
+- **Notes split across coils**: the song is broken down note by note and each note goes to one coil
+  (LOW / MID / HIGH ranges, or notes assigned by hand on the PRO desk grid;
+  see [Notes split across coils](#notes-split-across-coils) below).
 - **QCW mode**: a QCW coil driven on two outputs, the driver's ontime and the buck ramp PWM
   (see [QCW mode](#qcw-mode) below).
 - **MIDI file player** from the internal memory (about 2.4 MB) and from a microSD card: A–Z list, playlist, loop, shuffle,
@@ -94,6 +97,24 @@ at the top of the screen); it is enabled in the published sources.*
   software and sends it to the board over USB; **UPDATE THE INTERRUPTER** button (settings backup,
   writing, verification) and full installation of a new board.
 - **On-screen help**: wiring diagrams drawn from the program's pins, and a manual.
+
+## Notes split across coils
+
+New in **1.9.175**. Thunder Link **breaks the MIDI file down note by note and spreads the notes over several
+coils**: a chord played by a single instrument can sound on three coils at once, one note each, instead of
+landing whole on the same coil.
+
+- **Ranges** (SETTINGS > COILS, RANGE column): each coil gets a range, ALL, LOW, MID or HIGH. When a
+  channel goes to several coils, each note goes to **a single** coil of its range (the least busy one). The
+  boundaries between low, mid and high follow the lowest and highest notes of the song. Only armed coils receive
+  notes. Everything on ALL: every coil of the channel plays everything.
+- **PRO desk note grid** (MIDI page): one row per note; played notes scroll by in the colour of the coil playing
+  them (stripes when several). Drag a finger to pick notes, then tap a coil's card to give them to it: they take
+  priority over the ranges. Tapping the same coil again puts them back on AUTO.
+
+<p align="center">
+  <img src="docs/images/midi_pro.png" alt="MIDI PRO desk: coil cards at the top, ONTIME fader, note grid from C2 to B5 with notes assigned to coils in colour, and a note scrolling in the colour of coil 2" width="70%">
+</p>
 
 ## QCW mode
 
@@ -183,6 +204,7 @@ Not done yet or not tested yet:
 
 | Topic | Status |
 |---|---|
+| Notes split across coils (ranges, PRO desk grid) | Tested in simulation, **not yet on a board** |
 | Physical emergency stop (GPIO34) | Enabled in these sources, **not tested yet** on a board |
 | Project's own Nextion screen file | Not done yet: Syntherrupter's is used |
 

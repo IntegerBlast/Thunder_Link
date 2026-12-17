@@ -3052,7 +3052,7 @@ bool UI::drawList(int i)
         {
             if ((u >> c) & 1)
             {
-                n += snprintf(s + n, sizeof(s) - n, "%s%u", n ? " " : "COIL ", (unsigned) c + 1);
+                n += snprintf(s + n, sizeof(s) - n, "%s%u", n ? " " : "USED BY ", (unsigned) c + 1);
             }
         }
         screen.text(r.x + 450, r.y, r.w - 450, r.h, SMALL, sel ? BG : MUTED, bg, s);
