@@ -230,6 +230,9 @@ static void playerTask(void*)
             trouble = "Paused: MIDI mode stopped";
         }
         core.produce(now);
+        // Registres des bobines : frontieres calees sur le morceau en cours (en pause compris).
+        const bool loaded = core.state() == PlayerCore::PLAYING || core.state() == PlayerCore::PAUSED;
+        Engine::setSongRange(loaded ? core.noteLo() : 0, loaded ? core.noteHi() : 0);
         if (core.state() == PlayerCore::FAILED && playing >= 0)
         {
             if (playing >= (int) memCount)

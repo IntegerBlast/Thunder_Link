@@ -38,6 +38,13 @@ public:
     static void setCoilNoteLevel(uint32_t coil, uint32_t pct); // une bobine (tableau pro, individuel)
     // Enveloppes personnelles des bobines (effet immediat, y compris sur les notes qui sonnent).
     static void setCoilEnvs(const CoilEnvs& c);
+    // Registres des bobines (Regs::TOUS..AIGU) ; etendue du morceau joue par le lecteur (0, 0 : aucun).
+    static void setRegs(const uint8_t* reg);
+    static void setSongRange(uint32_t lo, uint32_t hi);
+    // Etendue du morceau en lecture (lo == hi == 0 : aucun).
+    static void songRange(uint32_t& lo, uint32_t& hi) { const uint32_t w = sharedRegs; lo = Regs::lo(w); hi = Regs::hi(w); }
+    // Clavier du tableau pro : bobine imposee a chaque note (voir KeyMap ; tout a 0 : aucune).
+    static void setKeys(const KeyMap& k);
     // QCW : reglages du tir (bornes), et un tir unique (bobine 2 armee, mode QCW).
     static void setQcw(const QcwParams& p);
     static void qcwShot() { shotRequest = true; }
@@ -80,7 +87,10 @@ private:
     static TransientParams shared[COIL_COUNT];
     static MidiConfig      sharedMidi;
     static bool            midiChanged;
+    static volatile uint32_t sharedRegs; // voir Regs (un mot : lu d'un coup par le moteur)
     static CoilEnvs        sharedCe;
+    static KeyMap          sharedKeys;
+    static bool            keysChanged;
     static bool            ceChanged;
     static volatile uint32_t noteLevel[COIL_COUNT];
     static volatile bool   runRequest;

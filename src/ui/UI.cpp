@@ -120,12 +120,18 @@ UI::Rect UI::qcwShotRect()       { return {236, 390, 210, 48}; }
 UI::Rect UI::qcwCoilRect()       { return {16, 334, 206, 42}; }
 // Bobines qu'on peut armer : celles en service, sauf la sortie du buck en QCW.
 static uint32_t usableCoils() { return ((1u << NC) - 1) & ~(UI::qcwLayout ? 1u << Qcw::BUCK_COIL : 0u); }UI::Rect UI::channelsRect()   { return proLayout ? Rect{16, 390, 140, 48} : Rect{16, 158, 208, 40}; }
-UI::Rect UI::playerLinkRect() { return proLayout ? Rect{162, 390, 140, 48} : Rect{232, 158, 208, 40}; }
-UI::Rect UI::gearRect()       { return proLayout ? Rect{308, 390, 142, 48} : Rect{448, 158, 210, 40}; } // ENVELOPPES
+// Tableau pro : reglages discrets a gauche (CANAUX, ENVELOPPES), actions a droite (LECTEUR, triangle).
+UI::Rect UI::playerLinkRect() { return proLayout ? Rect{308, 390, 142, 48} : Rect{232, 158, 208, 40}; }
+UI::Rect UI::gearRect()       { return proLayout ? Rect{162, 390, 140, 48} : Rect{448, 158, 210, 40}; } // ENVELOPPES
 // Tableau pro, facon table de mixage : faders, puis les interrupteurs en dessous.
 UI::Rect UI::proFaderRect(int k) { return {16 + k * 107, 176, 107, 156}; }
-UI::Rect UI::proLiveSwitch()  { return {16, 338, 316, 46}; }
-UI::Rect UI::proTargetSwitch() { return {342, 338, 316, 46}; }
+
+// Grille du tableau pro : couleur des notes de chaque bobine (les memes dans toutes les palettes).
+static constexpr uint16_t COIL_HUE[COIL_COUNT] = {rgb(0x3DA5FF), rgb(0xFF8C1A), rgb(0xD04DFF), rgb(0x1EC8D2), rgb(0xFF4F8B), rgb(0xF5D02A)};
+static constexpr uint16_t ROW_WHITE = rgb(0x3A3A3A), ROW_BLACK = rgb(0x1C1C1C);
+static bool blackNote(int n) { return (0x54a >> (n % 12)) & 1; } // do#, re#, fa#, sol#, la#
+
+
 UI::Rect UI::midiModeRect(int k) { return {224 + k * 146, 360, 138, 64}; }
 UI::Rect UI::autoRect()       { return {324, 390, 126, 48}; }
 UI::Rect UI::newEnvRect()         { return {16, 390, 300, 48}; }
@@ -150,7 +156,8 @@ UI::Rect UI::trackCellRect(int c)
 UI::Rect UI::tableRect(int n) { return {16, 84 + n * 42, 642, 38}; }
 UI::Rect UI::coilNameRect(int c) { return {16, 84 + (c + 1) * 42, 92, 38}; }
 UI::Rect UI::coilOutRect(int c)  { return {112, 84 + (c + 1) * 42, 64, 38}; }
-UI::Rect UI::tableName(int n) { return {180, 84 + n * 42, 142, 38}; }
+UI::Rect UI::tableName(int n) { return {180, 84 + n * 42, 92, 38}; }
+UI::Rect UI::coilRegRect(int c) { return {276, 84 + (c + 1) * 42, 84, 38}; }
 UI::Rect UI::outPickRect(int k)  { return {16 + (k % 3) * 218, 80 + (k / 3) * 132, 206, 120}; }
 UI::Rect UI::listRect(int n)  { return {16, 72 + n * 51, 642, 45}; }
 UI::Rect UI::prevRect()       { return {196, 390, 110, 48}; }
@@ -265,6 +272,10 @@ void UI::begin(Port* port)
     presetMode = false;
     lib  = Settings::envLib();
     libDirty = false;
+    keys = Settings::keys();
+    keysDirty = false;
+    memset(keySel, 0, sizeof(keySel));
+    pushKeys();
     assignMask = 0;
     syncCoilEnvs();
     NC = (int) Settings::coilCount();
@@ -284,6 +295,9 @@ void UI::begin(Port* port)
     Engine::setQcw(qp);
     pushed = mc;
     Engine::setMidi(mc);
+    uint8_t reg[COIL_COUNT];
+    Settings::coilRegs(reg);
+    Engine::setRegs(reg);
     invalidate();
 }
 
@@ -431,6 +445,7 @@ void UI::release()
     dragList = false;
     knobK    = -1;
     proK     = -1;
+    keyDrag  = keyFrom = keyLast = -1;
     qcwK     = -1;
     seekS    = -1;
     pressed  = false;
@@ -458,7 +473,7 @@ void UI::shortTap()
     }
     else if (page == MIDI && coilSelect() && pressed && holdCoil >= 0)
     {
-        liveSel = lastIndiv = holdCoil; // tableau pro, individuel : la bobine reglee par les faders
+        assignKeys(holdCoil, pressUS); // tableau pro : les notes choisies vont a cette bobine
     }
 }
 
@@ -735,6 +750,10 @@ void UI::go(Page to)
         const bool wasNew = coilPage();
         page = to;
         confirmId = 0;
+        memset(keySel, 0, sizeof(keySel)); // notes choisies sur la grille pro : oubliees
+        heardLo = 127;
+        heardHi = 0;
+        sweepCol = -1;
         invalidate();
         if (wasNew && !coilPage() && assignMask)
         {
@@ -857,6 +876,21 @@ void UI::touchCoils(int64_t nowUS)
             {
                 outCoil = c;
                 go(OUTPICK);
+                return;
+            }
+            if (coilRegRect(c).has(px, py))
+            {
+                // TOUS -> GRAVE -> MEDIUM -> AIGU -> TOUS
+                Settings::Result r = Settings::saveCoilReg((uint32_t) c, (Settings::coilReg((uint32_t) c) + 1) % 4);
+                if (r != Settings::Result::OK)
+                {
+                    say(Settings::text(r), nowUS);
+                    return;
+                }
+                uint8_t reg[COIL_COUNT];
+                Settings::coilRegs(reg);
+                Engine::setRegs(reg);
+                invalidate();
                 return;
             }
             if (tableName(c + 1).has(px, py))
@@ -1210,39 +1244,26 @@ void UI::touchMidi(int64_t nowUS)
 {
     if (proLayout)
     {
-        for (int k = 0; k < 6; k++)
+        if (proFaderRect(0).has(px, py))
         {
-            if (proFaderRect(k).has(px, py))
-            {
-                // Fader : la valeur suit le doigt (enveloppe : sur la cible choisie ; PRESET -> LIVE).
-                if (k && presetMode)
-                {
-                    presetMode = false;
-                    syncCoilEnvs();
-                }
-                proK = k;
-                proFaderTo(py);
-                screen.track(true);
-                return;
-            }
-        }
-        if (proLiveSwitch().has(px, py))
-        {
-            // PRESET : les enveloppes enregistrees reprennent, les reglages live sont effaces ;
-            // de retour en LIVE, les faders partent de ces presets.
-            presetMode = !presetMode;
-            if (presetMode) liveMask = 0;
-            syncCoilEnvs();
-            char names[64], t[96];
-            presetNames(names, sizeof(names));
-            snprintf(t, sizeof(t), presetMode ? "PRESET: %s" : "LIVE: from %s", names);
-            say(t, nowUS);
+            proK = 0; // ONTIME : la valeur suit le doigt
+            proFaderTo(py);
+            screen.track(true);
             return;
         }
-        if (proTargetSwitch().has(px, py))
+        if (rollRect().has(px, py))
         {
-            liveSel = liveSel < 0 ? (lastIndiv < NC ? lastIndiv : 0) : -1;
-            say(liveSel < 0 ? "Faders: all coils" : "Individual: tap a coil card", nowUS);
+            // Glisser verticalement : les notes de la note touchee a celle sous le doigt sont
+            // choisies (ou enlevees, si la premiere l'etait deja).
+            const int n = noteAt(py);
+            if (n < 0) return;
+            const bool first = !anyChosen();
+            memcpy(selBefore, keySel, sizeof(keySel));
+            keyDrag = keyChosen(n) ? 0 : 1;
+            keyFrom = n;
+            dragKeys(n);
+            if (first && keyDrag) say("Tap a coil: these notes go to it", nowUS);
+            screen.track(true);
             return;
         }
     }
@@ -1634,6 +1655,15 @@ void UI::hold(int64_t nowUS)
         if (page == MIDI) proFaderTo(y);
         return;
     }
+    if (keyDrag >= 0)
+    {
+        if (page != MIDI) return;
+        // Au-dela du haut ou du bas de la grille : la note extreme.
+        const int top = ROLL_Y + ROLL_H - (viewHi - viewLo + 1) * rowH();
+        const int n = noteAt(y < top ? top : y >= ROLL_Y + ROLL_H ? ROLL_Y + ROLL_H - 1 : y);
+        if (n >= 0 && n != keyLast) dragKeys(n);
+        return;
+    }
     if (knobK >= 0)
     {
         if (page == ENVNEW)
@@ -1724,7 +1754,7 @@ uint32_t UI::signature(int z, int64_t nowUS)
     if (z >= Z_LAMP && z < Z_BODY)
     {
         int c = z - Z_LAMP;
-        h = mix(mix(h, page == TRANSIENT && target == c), page == MIDI && proLayout && liveSel == c);
+        h = mix(mix(h, page == TRANSIENT && target == c), page == MIDI && proLayout && anyChosen());
         return mix(mix(mix(mix(h, Safety::isArmed(c)), (lampLit >> c) & 1), page == MIDI ? shownNotes[c] : 0), page == MIDI ? gaugePct[c] : 0);
     }
     if (z >= Z_COIL && z < Z_LAMP)
@@ -1766,12 +1796,17 @@ uint32_t UI::signature(int z, int64_t nowUS)
         }
         else if (page == MIDI && proLayout)
         {
-            const Envelope& e = proShown();
             if (i == 0) h = mix(mix(mix(h, shownNote()), proK == 0), liveSel); // nom ou valeur selon le doigt
-            else if (i < 6) h = mix(mix(mix(h, (uint32_t) (knobPos(e, i - 1) * 1000)), proLive()), proK == i);
-            else if (i == 6) h = mix(mix(h, presetMode), liveSel);
+            else if (i == 1)
+            {
+                // Grille : etendue, bobine imposee et choix de chaque note affichee.
+                rollView();
+                h = mix(mix(h, (uint32_t) viewLo), (uint32_t) viewHi);
+                for (int n = viewLo; n <= viewHi; n++) h = mix(mix(h, keys.coil((uint32_t) n)), keyChosen(n));
+            }
+            else if (i == 3) h = mix(h, (uint32_t) (nowUS / (screen.baud() > Screen::SLOW_BAUD ? 50000 : 100000))); // defile
+            else if (i < 7) h = mix(h, 0);
             else if (i == 8) h = mix(h, (uint32_t) (uintptr_t) midiHint());
-            else if (i == 9) h = mix(mix(mix(mix(mix(mix(mix(h, e.attackMS), e.decayMS), e.sustainPct), e.releaseMS), e.neutralPct), proLive()), shownNote());
             else h = mix(mix(h, liveSel), NC);
         }
         else if (page == MIDI)
@@ -1927,7 +1962,7 @@ uint32_t UI::signature(int z, int64_t nowUS)
         {
             for (const char* t = Settings::profile(Settings::active(i - 1)).name; *t; t++) h = mix(h, (uint8_t) *t);
             const CoilLimits& l = Output::all[i - 1].limits();
-            h = mix(mix(mix(mix(h, l.maxOntimeUS), l.minOfftimeUS), l.maxDutyPerm), Safety::outputOf(i - 1));
+            h = mix(mix(mix(mix(mix(h, l.maxOntimeUS), l.minOfftimeUS), l.maxDutyPerm), Safety::outputOf(i - 1)), Settings::coilReg(i - 1));
         }
         else if (page == OUTPICK)
         {
@@ -2369,8 +2404,8 @@ bool UI::drawCardTop(int c)
         screen.frame(r.x, r.y, r.w, r.h, edge);
         if (proLayout)
         {
-            // Tableau pro, individuel : cadre ambre autour de la bobine reglee par les faders.
-            const uint16_t sel = liveSel == c ? WARN : BG;
+            // Tableau pro, notes choisies sur le clavier : cadre ambre, toucher une fiche les lui donne.
+            const uint16_t sel = anyChosen() ? WARN : BG;
             screen.frame(r.x - 3, r.y - 3, r.w + 6, r.h + 6, sel);
             screen.frame(r.x - 2, r.y - 2, r.w + 4, r.h + 4, sel);
         }
@@ -2384,7 +2419,8 @@ bool UI::drawCardTop(int c)
         char all[24];
         noteNames(shownNotes[c], all, sizeof(all));
         fitText(all, SMALL, r.w - 4);
-        screen.text(r.x + 1, r.y + hh + 1, r.w - 2, 20, SMALL, play ? ORANGE : armed ? TEXT : DANGER, BG, all);
+        // Couleur de la bobine (celle de ses notes sur la grille) ; desarmee : rouge.
+        screen.text(r.x + 1, r.y + hh + 1, r.w - 2, 20, SMALL, armed ? COIL_HUE[c] : DANGER, BG, all);
     }
     else if (notes)
     {
@@ -2419,10 +2455,11 @@ void UI::drawCardFoot(int c)
         char s[32];
         const uint32_t us = coilNote[c] * Output::all[c].limits().maxOntimeUS / 100;
         if (!armed) snprintf(s, sizeof(s), "DISARMED");
+        else if (!us) snprintf(s, sizeof(s), "ONTIME AT 0");
         else if (shownHz[c]) snprintf(s, sizeof(s), "%luµs %luHz", (unsigned long) us, (unsigned long) shownHz[c]);
         else snprintf(s, sizeof(s), "%lu µs", (unsigned long) us);
         fitText(s, SMALL, Screen::sx(r.x + r.w) - Screen::sx(r.x) - 4);
-        screen.text(r.x + 1, y, r.w - 2, 20, SMALL, armed ? ORANGE : DANGER, BG, s);
+        screen.text(r.x + 1, y, r.w - 2, 20, SMALL, !armed ? DANGER : us ? ORANGE : WARN, BG, s);
         return;
     }
     int x = r.x + 6, w = r.w - 12, y = r.y + 104;
@@ -2443,8 +2480,10 @@ void UI::drawCardFoot(int c)
     }
     const CoilLimits& l = Output::all[c].limits();
     char s[16];
-    snprintf(s, sizeof(s), "%lu µs", (unsigned long) (coilNote[c] * l.maxOntimeUS / 100));
-    screen.text(r.x + 1, y + 2, r.w - 2, 21, SMALL, ORANGE, BG, s);
+    const uint32_t us = coilNote[c] * l.maxOntimeUS / 100;
+    if (us) snprintf(s, sizeof(s), "%lu µs", (unsigned long) us);
+    else snprintf(s, sizeof(s), "ONTIME AT 0");
+    screen.text(r.x + 1, y + 2, r.w - 2, 21, SMALL, us ? ORANGE : WARN, BG, s);
     // Frequence en cours (la jauge du haut donne deja le duty).
     if (shownHz[c]) snprintf(s, sizeof(s), "%lu Hz", (unsigned long) shownHz[c]);
     else snprintf(s, sizeof(s), "- Hz");
@@ -2888,9 +2927,10 @@ void UI::drawTable(int n)
     if (n == 0)
     {
         screen.text(112, r.y, 64, r.h, SMALL, MUTED, BG, "OUTPUT");
-        screen.text(180, r.y, 142, r.h, SMALL, MUTED, BG, "PROFILE");
-        screen.text(330, r.y, 100, r.h, SMALL, MUTED, BG, "ONTIME");
-        screen.text(440, r.y, 110, r.h, SMALL, MUTED, BG, "OFFTIME");
+        screen.text(180, r.y, 92, r.h, SMALL, MUTED, BG, "PROFILE");
+        screen.text(276, r.y, 84, r.h, SMALL, MUTED, BG, "RANGE");
+        screen.text(364, r.y, 88, r.h, SMALL, MUTED, BG, "ONTIME");
+        screen.text(456, r.y, 100, r.h, SMALL, MUTED, BG, "OFFTIME");
         screen.text(560, r.y, 98, r.h, SMALL, MUTED, BG, "DUTY");
     }
     else
@@ -2902,12 +2942,15 @@ void UI::drawTable(int n)
         snprintf(s, sizeof(s), "%lu", (unsigned long) Safety::outputOf(n - 1) + 1); // sortie cablee
         screen.text(112, r.y, 64, r.h, SMALL, ORANGE, SURF2, s);
         snprintf(s, sizeof(s), "%s", Settings::profile(Settings::active(n - 1)).name);
-        fitText(s, SMALL, 140);
-        screen.text(180, r.y, 142, r.h, SMALL, TEXT, SURF2, s);
+        fitText(s, SMALL, 90);
+        screen.text(180, r.y, 92, r.h, SMALL, TEXT, SURF2, s);
+        static const char* const REG[] = {"ALL", "LOW", "MID", "HIGH"};
+        const uint32_t g = Settings::coilReg(n - 1);
+        screen.text(276, r.y, 84, r.h, SMALL, g ? ACCENT : MUTED, SURF2, REG[g & 3]);
         snprintf(s, sizeof(s), "%lu µs", (unsigned long) l.maxOntimeUS);
-        screen.text(330, r.y, 100, r.h, SMALL, ORANGE, SURF2, s);
+        screen.text(364, r.y, 88, r.h, SMALL, ORANGE, SURF2, s);
         snprintf(s, sizeof(s), "%lu µs", (unsigned long) l.minOfftimeUS);
-        screen.text(440, r.y, 110, r.h, SMALL, ORANGE, SURF2, s);
+        screen.text(456, r.y, 100, r.h, SMALL, ORANGE, SURF2, s);
         snprintf(s, sizeof(s), "%lu.%lu %%", (unsigned long) l.maxDutyPerm / 10, (unsigned long) l.maxDutyPerm % 10);
         screen.text(560, r.y, 98, r.h, SMALL, ORANGE, SURF2, s);
     }
@@ -4366,130 +4409,223 @@ bool UI::drawFader(int z, const Rect& r, int top, int bottom, const char* name, 
     return true;
 }
 
-// Nom du preset de la cible du tableau pro (bobine choisie, ou toutes : noms differents).
-// Preset d'une bobine : sa PERSO, sinon l'instrument (enveloppe systeme choisie ou AUTO).
-void UI::presetNames(char* out, size_t n) const
+int UI::noteAt(int y) const
 {
-    out[0] = 0;
-    size_t k = 0;
-    const char* seen[COIL_COUNT + 1] = {};
-    int count = 0;
-    char perso[EnvLib::USER][10];
-    for (int c = 0; c < NC; c++)
+    const int rows = viewHi - viewLo + 1, h = rowH(), bottom = ROLL_Y + ROLL_H;
+    if (y >= bottom || y < bottom - rows * h) return -1;
+    return viewLo + (bottom - 1 - y) / h;
+}
+
+// Etendue de la grille : celle du morceau en lecture (2 octaves au moins), sinon C2..B5 et les
+// notes entendues depuis l'arrivee sur la page ; 3 pixels par ligne au moins.
+void UI::rollView()
+{
+    for (uint32_t c = 0; c < COIL_COUNT; c++)
     {
-        if (liveSel >= 0 && c != liveSel) continue;
-        const char* name;
-        if (lib.use[c])
+        for (int k = 0; k < 3; k++)
         {
-            snprintf(perso[lib.use[c] - 1], sizeof(perso[0]), "USER %d", lib.use[c]);
-            name = perso[lib.use[c] - 1];
+            const uint32_t v = (shownNotes[c] >> (8 * k)) & 0xff;
+            if (v == 0xff || (v & 0x80)) continue;
+            if ((int) v < heardLo) heardLo = (int) v;
+            if ((int) v > heardHi) heardHi = (int) v;
         }
-        else
+    }
+    uint32_t slo, shi;
+    Engine::songRange(slo, shi);
+    int a = shi > slo ? (int) slo : heardLo < 36 ? heardLo : 36;
+    int b = shi > slo ? (int) shi : heardHi > 83 ? heardHi : 83;
+    while (b - a + 1 < 24)
+    {
+        if (a > 0) a--;
+        if (b - a + 1 < 24 && b < 127) b++;
+    }
+    const int most = ROLL_H / 3;
+    if (b - a + 1 > most)
+    {
+        a = (a + b + 1) / 2 - most / 2;
+        if (a < 0) a = 0;
+        if (a + most - 1 > 127) a = 128 - most;
+        b = a + most - 1;
+    }
+    viewLo = a;
+    viewHi = b;
+}
+
+void UI::dragKeys(int note)
+{
+    memcpy(keySel, selBefore, sizeof(keySel));
+    const int a = keyFrom < note ? keyFrom : note, b = keyFrom < note ? note : keyFrom;
+    for (int n = a; n <= b; n++) choose(n, keyDrag);
+    keyLast = note;
+}
+
+// Cote gauche de la grille. Paquet 0 : grille effacee, noms des do ; puis 12 lignes par paquet :
+// colonne des notes (choisie : accent ; imposee : couleur de sa bobine ; sinon touche de piano).
+bool UI::drawRollSide(int part)
+{
+    const int h = rowH(), rows = viewHi - viewLo + 1;
+    if (part == 0)
+    {
+        screen.fill(ROLL_X, ROLL_Y, ROLL_W, ROLL_H, BG);
+        sweepCol = -1;
+        char s[6];
+        for (int n = viewLo; n <= viewHi; n++)
         {
-            name = mc.envMode ? MidiConfig::envName(mc.envMode - 1) : "AUTO";
+            if (n % 12) continue;
+            int y = rowY(n) + h / 2 - 10;
+            y = y < ROLL_Y ? ROLL_Y : y > ROLL_Y + ROLL_H - 20 ? ROLL_Y + ROLL_H - 20 : y;
+            snprintf(s, sizeof(s), "C%d", n / 12 - 1);
+            screen.text(ROLL_X, y, ROLL_LABEL_W, 20, SMALL, MUTED, BG, s, false);
+            screen.fill(ROLL_STRIP_X + ROLL_STRIP_W, rowY(n) + h - 1, ROLL_GRID_X - ROLL_STRIP_X - ROLL_STRIP_W, 1, MUTED); // repere
         }
-        bool dup = false;
-        for (int j = 0; j < count; j++) dup |= !strcmp(seen[j], name);
-        if (dup) continue;
-        seen[count++] = name;
-        k += (size_t) snprintf(out + k, k < n ? n - k : 0, k ? ", %s" : "%s", name);
-        if (k >= n) break;
+        return false;
+    }
+    for (int n = viewLo + (part - 1) * 12; n < viewLo + part * 12 && n <= viewHi; n++)
+    {
+        const uint32_t c = keys.coil((uint32_t) n);
+        const uint16_t col = keyChosen(n) ? ACCENT : c ? COIL_HUE[c - 1] : blackNote(n) ? ROW_BLACK : ROW_WHITE;
+        screen.fill(ROLL_STRIP_X, rowY(n), ROLL_STRIP_W, h > 3 ? h - 1 : h, col);
+    }
+    return viewLo + part * 12 > viewHi || part * 12 >= rows;
+}
+
+// Defile : une colonne par pas de temps, de gauche a droite puis on recommence (comme un
+// oscilloscope) ; chaque note jouee a la couleur de la bobine qui la joue, un trait marque la
+// colonne suivante. Rien ne joue : les colonnes vides ne sont pas redessinees.
+void UI::drawSweep()
+{
+    constexpr int cols = (ROLL_W - (ROLL_GRID_X - ROLL_X)) / ROLL_COL_W;
+    static uint32_t usedBits[(cols + 31) / 32]; // colonne a effacer au prochain passage (bits : DRAM comptee)
+    auto used = [](int k) { return (usedBits[k >> 5] >> (k & 31)) & 1; };
+    auto mark = [](int k, bool on) { if (on) usedBits[k >> 5] |= 1u << (k & 31); else usedBits[k >> 5] &= ~(1u << (k & 31)); };
+    const int64_t step = screen.baud() > Screen::SLOW_BAUD ? 50000 : 100000;
+    const int col = (int) ((drawUS / step) % cols);
+    const int h = rowH(), rows = viewHi - viewLo + 1, top = ROLL_Y + ROLL_H - rows * h;
+    bool playing = false;
+    for (int c = 0; c < NC; c++) playing |= shownNotes[c] != Synth::NO_NOTES;
+    if (sweepCol < 0)
+    {
+        memset(usedBits, 0, sizeof(usedBits)); // grille effacee
+        sweepCol = (col + cols - 1) % cols;
+    }
+    for (int k = 0; sweepCol != col && k < 4; k++)
+    {
+        sweepCol = (sweepCol + 1) % cols;
+        const int x = ROLL_GRID_X + sweepCol * ROLL_COL_W;
+        if (!playing && !used(sweepCol)) continue;
+        screen.fill(x, top, ROLL_COL_W, rows * h, BG);
+        mark(sweepCol, false);
+        // Bobines armees de chaque note jouee ; plusieurs bobines sur la meme note : rayures (une
+        // colonne a la couleur de chacune, a tour de role). Aucune bobine armee ne la joue : gris.
+        uint8_t val[3 * COIL_COUNT], who[3 * COIL_COUNT];
+        int nv = 0;
+        for (int c = 0; c < NC; c++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                const int v = (int) ((shownNotes[c] >> (8 * j)) & 0xff);
+                if (v == 0xff || (v & 0x80) || v < viewLo || v > viewHi) continue;
+                int m = 0;
+                while (m < nv && val[m] != v) m++;
+                if (m == nv) { val[nv] = (uint8_t) v; who[nv++] = 0; }
+                if (Safety::isArmed(c)) who[m] |= (uint8_t) (1u << c);
+            }
+        }
+        for (int m = 0; m < nv; m++)
+        {
+            uint16_t col = MUTED;
+            if (who[m])
+            {
+                int pick = sweepCol % __builtin_popcount(who[m]), c = 0;
+                for (; c < NC; c++) if (((who[m] >> c) & 1) && pick-- == 0) break;
+                col = COIL_HUE[c];
+            }
+            screen.fill(x, rowY(val[m]), ROLL_COL_W, h > 3 ? h - 1 : h, col);
+            mark(sweepCol, true);
+        }
+    }
+    sweepCol = col;
+    if (playing)
+    {
+        const int next = (col + 1) % cols;
+        screen.fill(ROLL_GRID_X + next * ROLL_COL_W, top, 1, rows * h, GLOW);
+        mark(next, true);
     }
 }
 
-// Interrupteur a levier (table de mixage) : etiquettes de part et d'autre, levier du cote actif.
-void UI::drawSwitch(const Rect& r, const char* a, const char* b, bool second)
-{
-    const int lw = (r.w - 108) / 2, sx = r.x + lw + 4, sw = 100, cy = r.y + r.h / 2;
-    screen.fill(r.x, r.y, r.w, r.h, BG);
-    screen.text(r.x, r.y + 4, lw, r.h - 8, SMALL, second ? MUTED : ACCENT, BG, a);
-    screen.text(r.x + r.w - lw, r.y + 4, lw, r.h - 8, SMALL, second ? ACCENT : MUTED, BG, b);
-    // Fente
-    screen.fill(sx, cy - 9, sw, 18, SURF2);
-    screen.frame(sx, cy - 9, sw, 18, GLOW);
-    screen.fill(sx + 14, cy - 1, sw - 28, 3, BG);
-    // Levier : tete ronde du cote actif, reflet clair
-    const int kx = second ? sx + sw - 18 : sx + 18;
-    screen.disc(kx, cy, 15, ACCENT);
-    screen.circle(kx, cy, 15, GLOW);
-    screen.disc(kx - 4, cy - 4, 4, TEXT);
-}
-
-// Tableau MIDI pro. Zones 0..5 : faders ONTIME et enveloppe live ; 6 : etat ;
-// 7 : CANAUX, LECTEUR, ENVELOPPES (le triangle est a cote) ; 8 : enveloppe live.
+// Tableau MIDI pro. Zone 0 : fader ONTIME ; 1 : cote gauche de la grille ;
+// 3 : defile des notes ; 7 : CANAUX, LECTEUR, ENVELOPPES (le triangle est a cote) ;
+// 8 : etat.
 bool UI::drawMidiPro(int i)
 {
     char s[64];
-    if (i < 6)
+    if (i == 0)
     {
-        const Envelope& e = proShown();
-        Rect r = proFaderRect(i);
-        if (i == 0) snprintf(s, sizeof(s), "%lu %%", (unsigned long) shownNote());
-        else knobText(e, i - 1, s, sizeof(s));
+        snprintf(s, sizeof(s), "%lu %%", (unsigned long) shownNote());
         // Pas de valeur sous le fader (place) : elle remplace le nom tant que le doigt est dessus.
-        return drawFader(Z_BODY + i, r, PRO_TOP, PRO_BOTTOM, proK == i ? s : i ? KNOB_NAME[i - 1] : "ONTIME", i ? knobPos(e, i - 1) : shownNote() / 100.0f,
-                         nullptr, Rect{0, 0, 0, 0}, i == 0 || proLive(), proK == i);
+        return drawFader(Z_BODY, proFaderRect(0), PRO_TOP, PRO_BOTTOM, proK == 0 ? s : "ONTIME", shownNote() / 100.0f,
+                         nullptr, Rect{0, 0, 0, 0}, true, proK == 0);
+    }
+    if (i == 1)
+    {
+        const int z = Z_BODY + 1;
+        const bool done = drawRollSide(part[z]);
+        part[z] = done ? 0 : part[z] + 1;
+        return done;
     }
     switch (i)
     {
-        case 6:
+        case 3:
+            drawSweep();
+            return true;
+        case 7:
         {
-            // Sous les faders, deux interrupteurs a levier (un paquet chacun) : LIVE / PRESET
-            // et TOUTES / INDIVIDUEL.
-            const int z6 = Z_BODY + 6, ph = part[z6];
-            part[z6] ^= 1;
-            if (!ph)
-            {
-                drawSwitch(proLiveSwitch(), "LIVE", "PRESET", presetMode);
-                return false;
-            }
-            char n[24];
-            const Rect t = proTargetSwitch();
-            snprintf(n, sizeof(n), "%s", liveSel >= 0 ? Settings::coilName((uint32_t) liveSel) : "INDIVIDUAL");
-            fitText(n, SMALL, Screen::sx(t.x + (t.w - 108) / 2) - Screen::sx(t.x) - 4);
-            drawSwitch(t, "ALL", n, liveSel >= 0);
+            // CANAUX et ENVELOPPES discrets (texte gris, sans cadre) ; LECTEUR reste un bouton.
+            const Rect c = channelsRect(), g = gearRect();
+            screen.fill(c.x, c.y, c.w, c.h, BG);
+            screen.text(c.x, c.y, c.w, c.h, SMALL, MUTED, BG, "CHANNELS");
+            button(playerLinkRect(), "PLAYER", false, SMALL);
+            screen.fill(g.x, g.y, g.w, g.h, BG);
+            screen.text(g.x, g.y, g.w, g.h, SMALL, MUTED, BG, "ENVELOPES");
             return true;
         }
-        case 7:
-            button(channelsRect(), "CHANNELS", false, SMALL);
-            button(playerLinkRect(), "PLAYER", false, SMALL);
-            button(gearRect(), "ENVELOPES", false, SMALL);
-            return true;
         case 8:
-            // Pourquoi rien ne joue : sous l'etat general, a droite de la courbe.
+            // Pourquoi rien ne joue : sous l'etat general.
             screen.text(ackRect().x, 58, ackRect().w, 22, SMALL, lampLit ? ORANGE : WARN, BG, midiHint());
             return true;
-        case 9:
-        {
-            // Forme de l'enveloppe de la cible, apres le titre MIDI (16 segments, deux paquets).
-            const Envelope& e = proShown();
-            float c[ENV_PTS], off;
-            envCurve(e, c, off);
-            const int z9 = Z_BODY + 9, ph = part[z9];
-            const int gx = 156, gy = 10, gw = 150, gh = 66;
-            part[z9] = (ph + 1) % 4; // quatre paquets de 6 segments (trait double)
-            if (!ph)
-            {
-                screen.fill(150, 4, 162, 78, BG);
-                screen.frame(150, 4, 162, 78, GLOW);
-                screen.fill(gx + (int) (off * gw), gy, 1, gh, MUTED); // relachement de la touche
-            }
-            for (int k = ph * 6; k < ph * 6 + 6; k++)
-            {
-                const int a = k * 2, b = a + 2;
-                int x0 = gx + gw * a / (ENV_PTS - 1), x1 = gx + gw * b / (ENV_PTS - 1);
-                // Hauteur a titre indicatif : forme x ontime (% du maximum).
-                const uint32_t on = shownNote();
-                const float g = gh * (on > 100 ? 100 : on) / 100.0f;
-                int y0 = gy + gh - (int) (c[a] * g), y1 = gy + gh - (int) (c[b] * g);
-                screen.line(x0, y0, x1, y1, proLive() ? ORANGE : MUTED);
-                screen.line(x0, y0 - 1, x1, y1 - 1, proLive() ? ORANGE : MUTED);
-            }
-            return ph == 3;
-        }
         default:
             return true;
     }
+}
+
+void UI::pushKeys()
+{
+    static const KeyMap none = {};
+    Engine::setKeys(proLayout ? keys : none);
+}
+
+// Notes choisies sur la grille -> bobine touchee. Si elles etaient deja toutes a cette bobine,
+// elles retournent en AUTO (repartition habituelle : canaux, registres).
+void UI::assignKeys(int coil, int64_t nowUS)
+{
+    if (!anyChosen() || coil < 0) return;
+    bool already = true;
+    for (int k = 0; k < 128; k++) if (keyChosen(k)) already &= keys.coil((uint32_t) k) == (uint32_t) coil + 1;
+    uint32_t n = 0;
+    for (int k = 0; k < 128; k++)
+    {
+        if (!keyChosen(k)) continue;
+        keys.set((uint32_t) k, already ? 0 : (uint32_t) coil + 1);
+        n++;
+    }
+    memset(keySel, 0, sizeof(keySel));
+    char t[72];
+    if (!already) snprintf(t, sizeof(t), "%lu note%s on %s", (unsigned long) n, n > 1 ? "s" : "", Settings::coilName((uint32_t) coil));
+    else snprintf(t, sizeof(t), "%lu note%s on AUTO", (unsigned long) n, n > 1 ? "s" : "");
+    say(t, nowUS);
+    keysDirty = true;
+    keysChangedUS = nowUS;
+    pushKeys();
 }
 
 void UI::setAllNotes(uint32_t pct)
@@ -4543,8 +4679,9 @@ void UI::proFaderTo(int y)
     if (changed) syncCoilEnvs(); // effet immediat, y compris sur les notes qui sonnent
 }
 
-bool UI::drawZone(int z, int64_t)
+bool UI::drawZone(int z, int64_t nowUS)
 {
+    drawUS = nowUS;
     char s[96];
     switch (z)
     {
@@ -4590,13 +4727,13 @@ bool UI::drawZone(int z, int64_t)
             {
                 // Nom de morceau : petite police et coupe propre si trop long.
                 // Titre apres la fleche de retour (sauf au menu).
-                int x0 = page == MENU ? 16 : 74, w0 = (page == MIDI && proLayout ? 146 : 314) - x0;
+                int x0 = page == MENU ? 16 : 74, w0 = 314 - x0;
                 int font = Screen::textWidth(BIG, s) <= w0 ? BIG : SMALL;
                 fitText(s, font, w0);
                 screen.text(x0, 8, w0, 48, font, ORANGE, BG, s, false);
                 titleEnd = 314;
             }
-            if (!(page == MIDI && proLayout)) // tableau pro : pas de trait, la place va a la courbe
+            if (!(page == MIDI && proLayout)) // tableau pro : pas de trait, la place va a l'etat (sous le titre)
             {
                 screen.fill(16, 60, 642, 1, ACCENT);
                 screen.fill(16, 62, 642, 1, GLOW);
@@ -4666,13 +4803,13 @@ bool UI::drawZone(int z, int64_t)
                 fitText(s, SMALL, 200);
                 screen.text(110, 446, 206, 34, SMALL, st == Player::PLAYING ? ORANGE : WARN, BAR, s, false);
                 screen.text(316, 446, 324, 34, SMALL, MUTED, BAR, SIGNATURE);
-                screen.text(640, 446, 160, 34, SMALL, run ? BG : MUTED, run ? ACCENT : BAR, mode);
+                screen.text(640, 446, 160, 34, SMALL, run ? ACCENT : MUTED, BAR, mode); // mode : texte seul (plus de pave vert)
                 return true;
             }
             snprintf(s, sizeof(s), n > 1 ? "  inter:~$ %d COILS ARMED" : n ? "  inter:~$ %d COIL ARMED" : "  inter:~$ NO COIL ARMED", n);
             screen.text(0, 446, 278, 34, SMALL, n ? OKC : MUTED, BAR, s, false);
             screen.text(278, 446, 332, 34, SMALL, ORANGE, BAR, SIGNATURE);
-            screen.text(610, 446, 190, 34, SMALL, run ? BG : MUTED, run ? ACCENT : BAR, mode);
+            screen.text(610, 446, 190, 34, SMALL, run ? ACCENT : MUTED, BAR, mode); // mode : texte seul (plus de pave vert)
             return true;
         }
         default:
@@ -4978,6 +5115,17 @@ void UI::loop(int64_t nowUS)
             if (r != Settings::Result::BUSY) say(Settings::text(r), nowUS);
         }
     }
+    // Clavier du tableau pro : enregistre seul, bobines desarmees.
+    if (keysDirty && nowUS - keysChangedUS > MIDI_SAVE_US && !Safety::armedMask())
+    {
+        Settings::Result r = Settings::saveKeys(keys);
+        if (r == Settings::Result::OK) keysDirty = false;
+        else
+        {
+            keysChangedUS = nowUS;
+            if (r != Settings::Result::BUSY) say(Settings::text(r), nowUS);
+        }
+    }
     // Playlist : enregistree seule (comme les reglages MIDI).
     // Enveloppes PERSO : enregistrees seules, bobines desarmees.
     if (libDirty && nowUS - libChangedUS > MIDI_SAVE_US && !Safety::armedMask())
@@ -5079,6 +5227,7 @@ void UI::setDashboard(uint32_t mode, int64_t nowUS)
         Safety::setUsable(usableCoils());
     }
     proLayout = mode == Settings::DASH_PRO;
+    pushKeys(); // le clavier ne compte qu'en mode pro
     if (dashboard() != before)
     {
         proDirty = true;

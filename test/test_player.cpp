@@ -93,6 +93,7 @@ int main()
             CHECK(v[4].us == 1250000 && v[4].b[0] == 0xe0, "tempo %lld", (long long) v[4].us);
         }
         CHECK(s.duration() == 1250000, "%lld", (long long) s.duration());
+        { uint8_t lo = 1, hi = 1; s.duration(&lo, &hi); CHECK(lo == 60 && hi == 62, "etendue %u..%u", lo, hi); }
         uint32_t cn[16];
         s.channelNotes(cn);
         CHECK(cn[0] == 2 && cn[5] == 0 && cn[1] == 0, "notes par canal %u %u", cn[0], cn[5]);

@@ -44,7 +44,7 @@ class Settings
 {
 public:
     static constexpr uint32_t MAX_SONGS = 64;
-    static constexpr uint32_t MAX_PLAYLIST = 144; // 160 avant : la fin sert aux enveloppes de bobine
+    static constexpr uint32_t MAX_PLAYLIST = 128; // 160 puis 144 avant : la fin sert aux enveloppes et au clavier pro
     static constexpr uint32_t MAX_PROFILES = 32;
     enum class Result { OK, ARMED, BUSY, IN_USE, FULL, INVALID, FLASH, SONGS_FULL };
 
@@ -83,6 +83,12 @@ public:
     static const char* coilName(uint32_t coil);
     static Result saveCoilName(uint32_t coil, const char* name);
 
+    // Registre de chaque bobine (Regs::TOUS, GRAVE, MEDIUM, AIGU) : voir Regs dans engine/Synth.h.
+    // Range dans la place du nom de la bobine 8, qui n'existe pas (format 8 inchange).
+    static uint32_t coilReg(uint32_t coil);
+    static void coilRegs(uint8_t* out) { for (uint32_t c = 0; c < COIL_COUNT; c++) out[c] = (uint8_t) coilReg(c); }
+    static Result saveCoilReg(uint32_t coil, uint32_t reg);
+
     // Palette de couleurs de l'ecran (indice ; l'interface borne).
     static uint32_t theme() { return d.theme; }
     static Result saveTheme(uint32_t t);
@@ -94,6 +100,10 @@ public:
     // Enveloppes PERSO et enveloppe par defaut des bobines.
     static const EnvLib& envLib() { return d.tail.envLib; }
     static Result saveEnvLib(const EnvLib& l);
+
+    // Clavier du tableau MIDI pro : bobine imposee a chaque note (voir KeyMap).
+    static const KeyMap& keys() { return d.tail.keys; }
+    static Result saveKeys(const KeyMap& k);
 
     // Mode (PARAMETRES) : 0 tableau MIDI simple, 1 tableau MIDI pro, 2 QCW (bobine 2 sur
     // deux sorties, voir engine/Qcw.h).
@@ -122,14 +132,16 @@ private:
         SongMap     songs[MAX_SONGS];
         uint32_t    plCount;            // format 6
         uint32_t    playlist[MAX_PLAYLIST];
-        // Les 16 dernieres places de l'ancienne playlist (format 8 inchange : la version
-        // stable 1.7 relit ces reglages ; elle ignore cette zone).
+        // Les 32 dernieres places de l'ancienne playlist (format 8 inchange : la version
+        // stable 1.7 et les versions a 144 places relisent ces reglages ; elles ignorent cette zone).
         struct Tail
         {
+            KeyMap  keys;       // places 128..143 (titres 129 a 144 des versions a 144 places)
+            // Places 144..159, comme dans les versions a 144 places :
             EnvLib  envLib;
             uint8_t midiPro;    // 0 tableau MIDI simple, 1 pro, 2 QCW (la 1.8.170 et avant : 2 = simple)
             uint8_t outputs[COIL_COUNT]; // sortie de chaque bobine + 1 ; tout a 0 : bobine n sur sortie n
-            uint8_t spare[7 - COIL_COUNT];
+            uint8_t keysMark;   // KEYS_MARK : keys est le clavier (sinon, des titres d'une ancienne playlist)
         };
         union
         {
@@ -137,10 +149,14 @@ private:
             Tail     tail;
         };
         char        coilNames[8][CoilProfile::NAME_LEN + 1]; // "" : nom par defaut
+                                                     // [REGS_SLOT] : registres (REGS_MARK puis 1 octet par bobine)
         uint32_t    theme;              // format 7
         uint32_t    coils;              // format 8 : 4 ou 6 (place restante : 4 octets)
     };
     static constexpr uint32_t VERSION = 8;
+    static constexpr uint32_t REGS_SLOT = 7;
+    static constexpr char     REGS_MARK = 1; // jamais un nom (caracteres imprimables seulement)
+    static constexpr uint8_t  KEYS_MARK = 0x4B;
     static bool migrate();
     static void defaults();
     static bool valid();

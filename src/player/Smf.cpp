@@ -371,9 +371,12 @@ bool TrackScan::step(uint32_t budget)
     return finished;
 }
 
-int64_t Smf::duration() const
+int64_t Smf::duration(uint8_t* lo, uint8_t* hi) const
 {
     static Smf copy; // ~3 Ko : hors pile ; appele par une seule tache
+    uint8_t a = 127, b = 0;
+    if (lo) *lo = 0;
+    if (hi) *hi = 0;
     if (!copy.open(src)) // depuis le debut, quelle que soit la position
     {
         return 0;
@@ -383,6 +386,16 @@ int64_t Smf::duration() const
     for (uint32_t k = 0; k < 2000000 && copy.next(e); k++)
     {
         last = e.us;
+        if ((e.b[0] & 0xf0) == 0x90 && e.b[2] && (e.b[0] & 15) != 9)
+        {
+            if (e.b[1] < a) a = e.b[1];
+            if (e.b[1] > b) b = e.b[1];
+        }
+    }
+    if (b >= a)
+    {
+        if (lo) *lo = a;
+        if (hi) *hi = b;
     }
     return last;
 }

@@ -79,11 +79,24 @@ bool Settings::valid()
 {
     // Reglages ecrits par une version a 160 places de playlist : la fin de la
     // playlist est coupee, la zone redevient celle des enveloppes de bobine (vides).
-    static_assert(sizeof(Data::Tail) <= sizeof(Data::plTail), "enveloppes PERSO");
-    if (d.plCount > MAX_PLAYLIST && d.plCount <= 160)
+    static_assert(sizeof(Data::Tail) == sizeof(Data::plTail), "enveloppes PERSO et clavier");
+    static_assert(offsetof(Data::Tail, envLib) == 64, "enveloppes, mode et cablage aux places 144..159, comme avant");
+    if (d.plCount > 144 && d.plCount <= 160)
     {
         d.plCount = MAX_PLAYLIST;
         memset(d.plTail, 0, sizeof(d.plTail));
+    }
+    else if (d.plCount > MAX_PLAYLIST && d.plCount <= 144)
+    {
+        // Version a 144 places : ses derniers titres coches tombent, la place va au clavier.
+        d.plCount = MAX_PLAYLIST;
+        d.tail.keysMark = 0;
+    }
+    if (d.tail.keysMark != KEYS_MARK || !d.tail.keys.ok())
+    {
+        // Jamais ecrit, ou titres d'une ancienne playlist : clavier vide.
+        d.tail.keysMark = KEYS_MARK;
+        memset(&d.tail.keys, 0, sizeof(d.tail.keys));
     }
     if (!d.tail.envLib.ok())
     {
@@ -511,10 +524,42 @@ const SongMap* Settings::song(uint32_t key)
     return nullptr;
 }
 
+uint32_t Settings::coilReg(uint32_t coil)
+{
+    const char* r = d.coilNames[REGS_SLOT];
+    if (coil >= COIL_COUNT || r[0] != REGS_MARK || (uint8_t) r[1 + coil] > Regs::AIGU)
+    {
+        return Regs::TOUS;
+    }
+    return (uint8_t) r[1 + coil];
+}
+
+Settings::Result Settings::saveCoilReg(uint32_t coil, uint32_t reg)
+{
+    Result r = ready();
+    if (r != Result::OK)
+    {
+        return r;
+    }
+    if (coil >= COIL_COUNT || reg > Regs::AIGU)
+    {
+        return Result::INVALID;
+    }
+    previous = d;
+    char* s = d.coilNames[REGS_SLOT];
+    if (s[0] != REGS_MARK)
+    {
+        memset(s, 0, sizeof(d.coilNames[REGS_SLOT]));
+        s[0] = REGS_MARK;
+    }
+    s[1 + coil] = (char) reg;
+    return commit(previous, 0);
+}
+
 const char* Settings::coilName(uint32_t coil)
 {
     static char def[8][12];
-    coil = coil < 8 ? coil : 0;
+    coil = coil < COIL_COUNT ? coil : 0;
     if (d.coilNames[coil][0])
     {
         return d.coilNames[coil];
@@ -578,6 +623,23 @@ Settings::Result Settings::saveEnvLib(const EnvLib& l)
     }
     previous = d;
     d.tail.envLib = l;
+    return commit(previous, 0);
+}
+
+Settings::Result Settings::saveKeys(const KeyMap& k)
+{
+    Result r = ready();
+    if (r != Result::OK)
+    {
+        return r;
+    }
+    if (!k.ok())
+    {
+        return Result::INVALID;
+    }
+    previous = d;
+    d.tail.keysMark = KEYS_MARK;
+    d.tail.keys = k;
     return commit(previous, 0);
 }
 

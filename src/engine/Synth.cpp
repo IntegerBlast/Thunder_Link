@@ -62,6 +62,8 @@ const char* MidiConfig::envName(uint32_t i)
 void Synth::reset()
 {
     allOff();
+    liveLo = 127;
+    liveHi = 0;
     for (Channel& c : ch)
     {
         c = Channel();
@@ -163,9 +165,95 @@ Synth::Voice& Synth::allocate()
     return *best;
 }
 
+// Bobines d'une note quand son canal va a plusieurs bobines dont une au moins a un registre :
+// la note va a une bobine de son registre (ou du registre le plus proche, ou une bobine TOUS),
+// la moins occupee, puis celle qui a le moins joue. Sinon 0xff : toutes les bobines du canal.
+uint8_t Synth::route(uint8_t c, uint8_t note, bool& pinned)
+{
+    // Note imposee sur le clavier du tableau pro : sa bobine, armee ou non (desarmee : silence).
+    pinned = false;
+    if (c != DRUM_CHAN && cfg.matrix[c])
+    {
+        if (const uint32_t k = keys.coil(note))
+        {
+            pinned = true;
+            return (uint8_t) (1u << (k - 1));
+        }
+    }
+    // Bobines du canal qui jouent vraiment (armees) ; aucune armee : toutes (rien ne sonne de toute facon).
+    const uint32_t base = (cfg.matrix[c] & armed) ? (cfg.matrix[c] & armed) : cfg.matrix[c];
+    if (c == DRUM_CHAN || !(base & (base - 1)))
+    {
+        return 0xff; // percussions, ou 0 / 1 bobine
+    }
+    bool has[4] = {};
+    for (uint32_t k = 0; k < COIL_COUNT; k++)
+    {
+        if ((base >> k) & 1) has[Regs::of(regs, k)] = true;
+    }
+    if (!has[Regs::GRAVE] && !has[Regs::MEDIUM] && !has[Regs::AIGU])
+    {
+        return 0xff;
+    }
+    // Etendue : celle du morceau (lecteur), sinon les notes entendues en direct (au moins 2 octaves),
+    // sinon C2..B5.
+    int lo = (int) Regs::lo(regs), hi = (int) Regs::hi(regs);
+    if (hi <= lo)
+    {
+        lo = liveHi >= liveLo + 24 ? liveLo : 36;
+        hi = liveHi >= liveLo + 24 ? liveHi : 83;
+    }
+    const int span = hi - lo + 1;
+    auto cut = [&](int num, int den) { return lo + (2 * span * num + den) / (2 * den); }; // arrondi
+    int low, high;
+    if (has[Regs::MEDIUM])
+    {
+        const int parts = (has[Regs::GRAVE] ? 1 : 0) + 1 + (has[Regs::AIGU] ? 1 : 0);
+        low  = has[Regs::GRAVE] ? cut(1, parts) : lo;
+        high = has[Regs::AIGU] ? cut(parts - 1, parts) : hi + 1;
+    }
+    else
+    {
+        const int split = cut(1, 2);
+        low  = split - 1;
+        high = split + 1;
+    }
+    const int band = note < low ? 0 : (note >= high ? 2 : 1);
+    uint8_t busy[COIL_COUNT] = {};
+    for (const Voice& x : v)
+    {
+        if (x.stage == OFF || x.stage == RELEASE || x.chan == DRUM_CHAN) continue;
+        const uint32_t m = coilsOf(x);
+        for (uint32_t k = 0; k < COIL_COUNT; k++) busy[k] += (m >> k) & 1;
+    }
+    int best = -1, bd = 0, bb = 0, bu = 0;
+    for (uint32_t k = 0; k < COIL_COUNT; k++)
+    {
+        if (!((base >> k) & 1)) continue;
+        const int r = (int) Regs::of(regs, k);
+        const int d = r == (int) Regs::TOUS ? 0 : (r - 1 > band ? r - 1 - band : band - (r - 1));
+        if (best < 0 || d < bd || (d == bd && (busy[k] < bb || (busy[k] == bb && used[k] < bu))))
+        {
+            best = (int) k; bd = d; bb = busy[k]; bu = used[k];
+        }
+    }
+    if (++used[best] == 0xffff)
+    {
+        for (uint16_t& u : used) u /= 2;
+    }
+    return (uint8_t) (1u << best);
+}
+
 void Synth::noteOn(uint8_t c, uint8_t note, uint8_t vel)
 {
     noteCount[c] = noteCount[c] + 1;
+    if (c != DRUM_CHAN)
+    {
+        if (note < liveLo) liveLo = note;
+        if (note > liveHi) liveHi = note;
+    }
+    bool pinned = false;
+    const uint8_t coils = route(c, note, pinned);
     Voice* p = nullptr;
     for (Voice& x : v)
     {
@@ -197,6 +285,8 @@ void Synth::noteOn(uint8_t c, uint8_t note, uint8_t vel)
     x.startUS = 0; // fixe a la premiere tranche
     x.order   = ++order;
     x.kind    = TONE;
+    x.coils   = coils;
+    x.pinned  = pinned;
     if (c == DRUM_CHAN)
     {
         x.level = 1;
@@ -338,7 +428,7 @@ void Synth::advance(int64_t t0)
             shape = stepEnv(envelope(x), x.es, x.level, dt);
             bool alive = x.es != OFF;
             // Bobines a enveloppe personnelle qui recoivent ce canal : chacune son niveau.
-            const uint32_t mine = ce.mask & cfg.matrix[x.chan];
+            const uint32_t mine = ce.mask & coilsOf(x);
             for (uint32_t c = 0; c < COIL_COUNT; c++)
             {
                 if ((mine >> c) & 1)
@@ -452,7 +542,7 @@ void Synth::notesOnly(uint32_t coil, const CoilLimits& l)
     const Voice* top[3] = {};
     for (const Voice& x : v)
     {
-        if (x.stage == OFF || !((cfg.matrix[x.chan] >> coil) & 1) || !((l.channels >> x.chan) & 1) || ampFor(x, coil) <= 0 || x.freq > MAX_FREQ)
+        if (x.stage == OFF || !((coilsOf(x) >> coil) & 1) || !((l.channels >> x.chan) & 1) || ampFor(x, coil) <= 0 || x.freq > MAX_FREQ)
         {
             continue;
         }
@@ -484,7 +574,7 @@ uint32_t Synth::pulses(uint32_t coil, const CoilLimits& l, float noteOntimeUS, f
     uint32_t n = 0;
     for (const Voice& x : v)
     {
-        if (x.stage == OFF || !((cfg.matrix[x.chan] >> coil) & 1) || !((l.channels >> x.chan) & 1) || ampFor(x, coil) <= 0)
+        if (x.stage == OFF || !((coilsOf(x) >> coil) & 1) || !((l.channels >> x.chan) & 1) || ampFor(x, coil) <= 0)
         {
             continue;
         }
@@ -503,9 +593,14 @@ uint32_t Synth::pulses(uint32_t coil, const CoilLimits& l, float noteOntimeUS, f
 
     const float top = noteOntimeUS < l.maxOntimeUS ? noteOntimeUS : (float) l.maxOntimeUS;
     const float low = l.minOntimeUS < top ? (float) l.minOntimeUS : top;
-    if (!n || top < MIN_ONTIME_US)
+    if (!n)
     {
         silent(coil);
+        return 0;
+    }
+    if (top < MIN_ONTIME_US)
+    {
+        notesOnly(coil, l); // ontime a 0 : notes et frequence affichees, comme bobine desarmee
         return 0;
     }
     float on[VOICES], sum = 0;

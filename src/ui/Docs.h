@@ -190,8 +190,7 @@ static const Page MANUAL[] = {
      "live, SAVE = USER envelope in the list (can be deleted).\n"
      "Card of each coil: number (gauge while playing), notes received, ontime and frequency played.\n"
      "Above the cards: why nothing plays (no MIDI, not started, not armed, ontime at 0).\n"
-     "Settings > MODE: PRO = ontime and envelope faders, LIVE / PRESET and "
-     "ALL / INDIVIDUAL switches (coil chosen on its card), envelope shape after the title.\n"
+     "Settings > MODE: PRO = ontime fader and note grid (see the PRO board page).\n"
      "Channels, envelopes and instrument are saved automatically."},
     {"QCW",
      "Settings > MODE > QCW (coils disarmed): coil 2 becomes a QCW. Its output gives the ontime "
@@ -215,8 +214,26 @@ static const Page MANUAL[] = {
      "TRACKS: tap a track to choose its channel (1 to 16), the original one, or MUTED.\n"
      "GENERAL: back to the CHANNELS page. SAVE: coils disarmed. PLAY: play this song.\n"
      "Changes are heard at once if the song is playing."},
+    {"Ranges",
+     "SETTINGS > COILS, RANGE column: ALL, LOW, MID or HIGH, depending on what the coil plays best "
+     "(tap to change, coils disarmed).\n"
+     "When a channel goes to several coils and one of them has a range, each note goes to ONE coil of its "
+     "range instead of all of them: chords are split, low notes to the low coils, high notes to the high ones. "
+     "Two coils with the same range share its notes; an ALL coil takes any note.\n"
+     "Boundaries: from the lowest to the highest note of the song (drums excluded), in equal parts, "
+     "one per range present. Live MIDI: notes heard since the start.\n"
+     "Everything on ALL: each coil of the channel plays all its notes, as before.\n"
+     "A note given to a coil on the PRO board comes before the ranges."},
+    {"PRO board",
+     "SETTINGS > MODE > PRO. Left: ONTIME. Right, one row per note (low at the bottom), "
+     "over the span of the song played, otherwise C2 to B5.\n"
+     "Played notes scroll in the color of their coil: 1 blue, 2 orange, 3 purple, 4 teal, "
+     "5 pink, 6 yellow; several armed coils on a note: stripes; none: gray.\n"
+     "Slide on the grid to choose notes, then tap a card: they go to that coil only, whatever "
+     "their channel. All already on that coil: they go back to AUTO (the usual split).\n"
+     "Disarmed coil: its notes are silent. Drums, muted channels and SIMPLE mode: not affected."},
     {"Settings",
-     "COILS: name (tap it), profile and limits of each output; 4 or 6 coils in use.\n"
+     "COILS: name (tap it), output, profile, range and limits of each coil; 4 or 6 coils in use.\n"
      "PROFILES: min and max ontime, min offtime, max duty, voices, channels; create, duplicate, delete.\n"
      "WI-FI: THUNDER-LINK network for the phone, or the desktop PC's router.\n"
      "COLORS: six palettes; the coil colors never change.\n"

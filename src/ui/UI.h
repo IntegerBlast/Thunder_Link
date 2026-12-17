@@ -41,13 +41,26 @@ public:
     static constexpr int KNOBS = 5;
     static constexpr int FADER_TOP = 240, FADER_BOTTOM = 342; // course du fader (y)
     // Tableau de bord MIDI « pro » : boutons sur la ligne du triangle, fiches basses,
-    // faders ONTIME + enveloppe live (toutes les bobines).
+    // fader ONTIME (toutes les bobines) et grille des notes : bobine imposee a chaque note (KeyMap).
     static bool proLayout;
     static constexpr int PRO_TOP = 206, PRO_BOTTOM = 324;
-    static Rect proFaderRect(int k);  // 0 : ONTIME, 1..5 : Amount, Attack, Decay, Sustain, Release
-    static Rect proLiveSwitch();      // interrupteur LIVE / PRESET
-    static Rect proTargetSwitch();    // interrupteur TOUTES / INDIVIDUEL (bobine choisie sur sa fiche)
-    bool presetOn() const { return presetMode; }
+    static Rect proFaderRect(int k);  // 0 : ONTIME
+    // Grille : une ligne par note (grave en bas), etendue du morceau en lecture, sinon des notes
+    // entendues. A gauche, le nom des do et la colonne des notes (couleur de leur bobine imposee) ;
+    // a droite, les notes jouees defilent, de la couleur de la bobine qui les joue.
+    // Glisser verticalement : choisir des notes ; puis toucher une fiche de bobine (deja toutes a
+    // cette bobine : elles retournent en AUTO).
+    static constexpr int ROLL_X = 132, ROLL_Y = 178, ROLL_W = 525, ROLL_H = 206;
+    static constexpr int ROLL_LABEL_W = 30, ROLL_STRIP_X = 164, ROLL_STRIP_W = 32, ROLL_GRID_X = 200;
+    static constexpr int ROLL_COL_W = 3;  // largeur d'une colonne du defile
+    static Rect rollRect() { return {ROLL_X, ROLL_Y, ROLL_W, ROLL_H}; }
+    int  rollLo() const { return viewLo; }       // note de la ligne du bas
+    int  rollHi() const { return viewHi; }       // note de la ligne du haut
+    int  rowH() const { return ROLL_H / (viewHi - viewLo + 1); }
+    int  rowY(int note) const { return ROLL_Y + ROLL_H - (note - viewLo + 1) * rowH(); } // haut de la ligne
+    int  noteAt(int y) const;                    // note de la ligne sous le doigt, -1 : aucune
+    const KeyMap& keyMap() const { return keys; }
+    bool keyChosen(int note) const { return note >= 0 && note < 128 && ((keySel[note >> 5] >> (note & 31)) & 1); }
     static Rect midiModeRect(int k);  // PARAMETRES : tableau MIDI simple (0) / pro (1) / QCW (2)
     // Mode QCW : bobine 2 sur deux sorties (ontime + buck), tuile QCW a la place de MIDI.
     static bool qcwLayout;
@@ -122,6 +135,7 @@ public:
     void drawSkipIcon(const Rect& r, int dir);
     static Rect coilNameRect(int coil); // page BOBINES : nom (toucher = renommer)
     static Rect coilOutRect(int coil);  // page BOBINES : sortie cablee (toucher = choisir)
+    static Rect coilRegRect(int coil);  // page BOBINES : registre (toucher = suivant)
     static Rect outPickRect(int k);     // page SORTIE : sortie k (0..5)
     int webSong() const { return wSel; }
     const uint8_t* webTracks() const { return wT; }
@@ -412,10 +426,9 @@ private:
     void     setAllNotes(uint32_t pct);   // toutes les bobines
     uint32_t maxNote() const;
     bool     presetMode = false;         // PRESET : enveloppes enregistrees (les reglages live sont effaces)
-    // Fiches de bobine : appui court = choisir, appui long = armer / desarmer (Transient, pro individuel).
-    bool     coilSelect() const { return page == TRANSIENT || (page == MIDI && proLayout && liveSel >= 0); }
-    void     drawSwitch(const Rect& r, const char* a, const char* b, bool second);
-    void     presetNames(char* out, size_t n) const;
+    // Fiches de bobine : appui court = choisir, appui long = armer / desarmer (Transient ; pro,
+    // notes choisies sur le clavier : la fiche touchee les recoit).
+    bool     coilSelect() const { return page == TRANSIENT || (page == MIDI && proLayout && anyChosen()); }
     const Envelope& proShown() const { return coilEnv(liveSel < 0 ? 0 : liveSel); }
     bool     proLive() const { return !presetMode && (liveSel < 0 ? liveMask != 0 : (liveMask >> liveSel) & 1); }
     bool     proDirty = false;
@@ -425,6 +438,26 @@ private:
     bool     drawFader(int z, const Rect& r, int top, int bottom, const char* name, float p, const char* value, const Rect& v, bool live, bool held);
     int      confirmId = 0;
     int64_t  confirmUS = 0;
+    // Tableau pro : clavier (notes -> bobine), enregistre seul comme les reglages MIDI.
+    KeyMap   keys = {};
+    uint32_t keySel[4] = {};             // notes choisies (bits)
+    uint32_t selBefore[4] = {};          // choix au debut du glisser
+    int      keyDrag = -1;               // doigt sur la grille : 1 choisit, 0 enleve ; -1 : ailleurs
+    int      keyFrom = -1, keyLast = -1; // note touchee au depart, derniere sous le doigt
+    int      viewLo = 36, viewHi = 83;   // notes affichees
+    int      heardLo = 127, heardHi = 0; // notes entendues depuis l'arrivee sur la page
+    int64_t  drawUS = 0;                 // date du dessin en cours (defile)
+    int      sweepCol = -1;              // derniere colonne dessinee du defile
+    void     rollView();                  // etendue affichee : morceau, notes entendues, C2..B5
+    void     dragKeys(int note);          // glisser : de la note de depart a celle-ci
+    bool     drawRollSide(int part);      // noms des do et colonne des notes
+    void     drawSweep();                 // colonnes du defile depuis la derniere dessinee
+    bool     keysDirty = false;
+    int64_t  keysChangedUS = 0;
+    bool     anyChosen() const { return keySel[0] | keySel[1] | keySel[2] | keySel[3]; }
+    void     choose(int note, bool on) { if (note >= 0 && note < 128) { if (on) keySel[note >> 5] |= 1u << (note & 31); else keySel[note >> 5] &= ~(1u << (note & 31)); } }
+    void     pushKeys();                  // vers le moteur : le clavier en mode pro, rien sinon
+    void     assignKeys(int coil, int64_t nowUS); // notes choisies -> bobine (deja a elle : AUTO)
 
     int         pickCoil = -1;   // -1 : gestion de la liste
     int         listTop = 0;

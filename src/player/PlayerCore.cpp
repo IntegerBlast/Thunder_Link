@@ -16,9 +16,10 @@ bool PlayerCore::start(SmfSource* s, int64_t nowUS)
     {
         st = FAILED;
         lengthUS = 0;
+        lo = hi = 0;
         return false;
     }
-    lengthUS = smf.duration();
+    lengthUS = smf.duration(&lo, &hi);
     startUS = nowUS + 50000; // laisse le temps de remplir la file
     st = PLAYING;
     return true;

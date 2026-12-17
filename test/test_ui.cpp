@@ -322,6 +322,19 @@ int main()
       tap(UI::ackRect()); run(300000);
       CHECK(!Safety::armedMask() && !strcmp(ui.message(), "Coils disarmed"), "desarme par l'alerte (%x, %s)", Safety::armedMask(), ui.message());
       tap(UI::ackRect()); run(300000); CHECK(!Safety::armedMask(), "");
+      // Registre : TOUS -> GRAVE -> MEDIUM -> AIGU -> TOUS, enregistre ; refuse bobine armee.
+      CHECK(Settings::coilReg(1) == Regs::TOUS, "registre de depart %u", Settings::coilReg(1));
+      tap(UI::coilRegRect(1)); run(600000);
+      CHECK(Settings::coilReg(1) == Regs::GRAVE && scr.has("LOW"), "grave : %u", Settings::coilReg(1));
+      tap(UI::coilRegRect(1)); run(600000);
+      CHECK(Settings::coilReg(1) == Regs::MEDIUM && scr.has("MID"), "medium : %u", Settings::coilReg(1));
+      CHECK(ui.currentPage() == UI::COILS, "reste sur BOBINES");
+      CHECK(Safety::arm(0) == Safety::ArmResult::OK, "armer 1"); run(300000);
+      tap(UI::coilRegRect(1)); run(600000);
+      CHECK(Settings::coilReg(1) == Regs::MEDIUM && strstr(ui.message(), "Disarm"), "armee : %u %s", Settings::coilReg(1), ui.message());
+      Safety::disarm(0); run(300000); tap(UI::ackRect()); run(300000);
+      tap(UI::coilRegRect(1)); run(600000); tap(UI::coilRegRect(1)); run(600000);
+      CHECK(Settings::coilReg(1) == Regs::TOUS && Settings::coilReg(0) == Regs::TOUS, "retour a TOUS : %u", Settings::coilReg(1));
       if (before) Safety::trip(before); run(300000); }
     // 4 ou 6 bobines : deux appuis, bobines desarmees ; 5 et 6 ne s'arment plus, ni a l'ecran ni ailleurs.
     { uint32_t before = Safety::tripCauses(); if (before) { Safety::acknowledge(); run(300000); }
@@ -1267,51 +1280,63 @@ int main()
         tap(UI::backRect()); run(800000); goHome(); tap(UI::homeRect(3)); run(800000); dump("reglages"); for (int kind = 0; kind < 2; kind++) { tap(UI::setupRect(4 + kind)); run(1500000); for (int pg = 0; pg < UI::docCount(kind); pg++) { char nm[24]; snprintf(nm, sizeof(nm), "aide%d_%d", kind, pg + 1); dump(nm); tap(UI::nextRect()); run(1500000); } tap(UI::backRect()); run(800000); } tap(UI::setupRect(3)); run(1200000); dump("couleurs"); for (int th : {1, 2, 3, 4, 5}) { tap(UI::themeRect(th)); run(1500000); char nm[24]; snprintf(nm, sizeof(nm), "theme%d_couleurs", th); dump(nm); goHome(); run(1500000); snprintf(nm, sizeof(nm), "theme%d_accueil", th); dump(nm); tap(UI::homeRect(3)); run(800000); tap(UI::setupRect(3)); run(1200000); } tap(UI::themeRect(0)); run(3000000); tap(UI::backRect()); run(800000); tap(UI::setupRect(0)); run(800000); dump("bobines"); for (uint32_t c = 0; c < COIL_COUNT; c++) Safety::disarm(c); run(300000); tap(UI::coilOutRect(1)); run(1200000); dump("sortie"); tap(UI::backRect()); run(800000); if (Engine::isRunning()) Engine::stop(); run(500000); tap(UI::coilCountRect()); tap(UI::coilCountRect()); run(1200000); dump("bobines4"); goHome(); run(1500000); holdArm(1); run(600000); dump("accueil4"); goMenu(1); run(1500000); dump("midi4"); Safety::disarm(1); goMenu(2); run(800000); tap(UI::coilCountRect()); tap(UI::coilCountRect()); run(1200000);
         tapRun(); for (uint32_t c = 0; c < COIL_COUNT; c++) Safety::disarm(c); run(300000);
         tap(UI::backRect()); run(600000); goMenu(3); run(800000); dump("profils"); tap(UI::listRect(1)); run(800000); dump("profil"); tap(UI::fieldRect(UI::FIELD_CHANNELS)); run(1200000); dump("canauxprofil"); tap(UI::backRect()); run(700000); tap(UI::fieldRect(0)); run(1200000); dump("clavier"); tap(UI::backRect()); run(600000); tap(UI::fieldRect(4)); run(900000); type("7.", true); run(300000); dump("nombre");
-        // Tableau MIDI PRO : boutons sur la ligne du triangle, fiches basses, faders ONTIME et enveloppe live.
+        // Tableau MIDI PRO : boutons sur la ligne du triangle, fiches basses, fader ONTIME et clavier (note -> bobine).
         { goHome(); tap(UI::homeRect(3)); run(900000);
           CHECK(ui.currentPage() == UI::SETUP && scr.has("QCW") && scr.has("SIMPLE") && !UI::proLayout, "option tableau MIDI");
           tap(UI::midiModeRect(1)); run(600000); CHECK(UI::proLayout && strstr(ui.message(), "PRO"), "pro choisi");
-          goMenu(1); run(1500000);
-          CHECK(ui.currentPage() == UI::MIDI && scr.has("ATTACK") && scr.has("ONTIME") && UI::midiCardRect(0).h < 120 && UI::channelsRect().y == UI::runRect().y && UI::gearRect().y == UI::runRect().y, "tableau pro");
+          goMenu(1); run(2500000);
+          CHECK(ui.currentPage() == UI::MIDI && scr.has("ONTIME") && !scr.has("ALL AUTO") && scr.has("CHANNELS") && UI::midiCardRect(0).h < 120 && UI::channelsRect().y == UI::runRect().y && UI::gearRect().y == UI::runRect().y, "tableau pro");
+          CHECK(!scr.has("ATTACK") && !scr.has("PRESET") && !scr.has("INDIVIDUAL"), "plus de faders d'enveloppe ni d'interrupteurs");
           auto pf = [&](int k, int y) { UI::Rect r = UI::proFaderRect(k); int x = r.x + r.w / 2;
               scr.touch(x, 280, true); run(200000); scr.fx = Screen::sx(x); scr.fy = y; run(400000); scr.touch(x, y, false); run(300000); };
           pf(0, UI::PRO_TOP - 20); CHECK(ui.noteOntime() == 100, "ontime 100 : %u", ui.noteOntime());
           pf(0, (UI::PRO_TOP + UI::PRO_BOTTOM) / 2); CHECK(ui.noteOntime() >= 45 && ui.noteOntime() <= 55, "ontime au milieu %u", ui.noteOntime());
-          CHECK(!ui.liveCoils() && ui.liveTarget() == -1 && scr.has("ALL") && scr.has("INDIVIDUAL") && scr.has("PRESET") && !ui.presetOn(), "interrupteurs : LIVE, TOUTES");
-          const Envelope svc = ui.midi().env[ui.midi().envMode ? ui.midi().envMode - 1 : 0];
-          CHECK(!memcmp(&ui.coilEnvelope(5), &svc, sizeof(svc)), "bobine 6 : enveloppe systeme");
-          const Envelope c2 = ui.coilEnvelope(1); // bobine 2 : sa PERSO
-          pf(4, UI::PRO_TOP - 20);
-          CHECK(ui.liveCoils() == (1u << COIL_COUNT) - 1 && ui.coilEnvelope(0).sustainPct == 100 && ui.coilEnvelope(5).sustainPct == 100 && ui.coilEnvelope(5).attackMS == svc.attackMS, "TOUTES : sustain sur chaque bobine");
-          CHECK(ui.coilEnvelope(1).decayMS == c2.decayMS && ui.coilEnvelope(1).releaseMS == c2.releaseMS, "TOUTES : les autres reglages de chaque bobine restent");
-          // PRESET : enveloppes enregistrees, reglages live effaces ; LIVE repart des presets.
-          tap(UI::proLiveSwitch()); run(600000);
-          { char want[40]; snprintf(want, sizeof(want), "PRESET: %s", ui.midi().envMode ? MidiConfig::envName(ui.midi().envMode - 1) : "AUTO");
-            CHECK(strstr(ui.message(), want) && (!ui.envLib().use[1] || strstr(ui.message(), "USER")), "notification : nom du preset (%s)", ui.message()); }
-          CHECK(ui.presetOn() && !ui.liveCoils() && !memcmp(&ui.coilEnvelope(5), &svc, sizeof(svc)) && !memcmp(&ui.coilEnvelope(1), &c2, sizeof(c2)), "PRESET : enveloppes enregistrees, live efface");
-          tap(UI::proLiveSwitch()); run(600000);
-          CHECK(!ui.presetOn() && !ui.liveCoils() && !memcmp(&ui.coilEnvelope(5), &svc, sizeof(svc)), "LIVE : depart des presets");
-          tap(UI::proLiveSwitch()); run(600000); pf(5, UI::PRO_BOTTOM);
-          CHECK(!ui.presetOn() && ui.coilEnvelope(0).releaseMS == 0 && ui.coilEnvelope(5).sustainPct == svc.sustainPct, "fader en PRESET : retour LIVE depuis les presets");
-          // INDIVIDUEL : la bobine se choisit sur sa fiche (appui court) ; appui long = armer / desarmer.
-          tap(UI::proTargetSwitch()); run(600000); CHECK(ui.liveTarget() == 0 && scr.has("Coil 1"), "individuel : bobine 1");
-          tap(ui.coilBox(3)); run(600000); CHECK(ui.liveTarget() == 3 && !Safety::isArmed(3), "fiche touchee : bobine 4 choisie, pas armee");
-          dump("midi_pro");
-          pf(2, UI::PRO_BOTTOM + 20);
-          CHECK(ui.coilEnvelope(3).attackMS == 0 && ui.coilEnvelope(4).attackMS == svc.attackMS, "individuel : attack de la bobine 4 seule");
-          { const uint32_t n0 = ui.coilOntime(0);
-            pf(0, UI::PRO_TOP - 20);
-            CHECK(ui.coilOntime(3) == 100 && ui.coilOntime(0) == n0 && ui.coilOntime(4) == n0, "individuel : ontime de la bobine 4 seule (%u, autres %u)", ui.coilOntime(3), ui.coilOntime(0));
-            tap(UI::proTargetSwitch()); run(600000); pf(0, UI::PRO_BOTTOM + 20);
-            CHECK(ui.coilOntime(3) == 0 && ui.coilOntime(0) == 0 && ui.noteOntime() == 0, "TOUTES : ontime de chaque bobine");
-            pf(0, (UI::PRO_TOP + UI::PRO_BOTTOM) / 2); tap(UI::proTargetSwitch()); run(600000); }
+          CHECK(ui.keyMap().count() == 0 && ui.rollLo() == 36 && ui.rollHi() == 83 && ui.rowH() == 4, "grille vide, C2 a B5 (%d..%d)", ui.rollLo(), ui.rollHi());
+          // Chaque ligne sous sa note.
+          { bool ok = true; for (int n = ui.rollLo(); n <= ui.rollHi(); n++) ok &= ui.noteAt(ui.rowY(n) + 1) == n && ui.noteAt(ui.rowY(n) + ui.rowH() - 1) == n;
+            CHECK(ok && ui.noteAt(UI::ROLL_Y + UI::ROLL_H) == -1, "ligne sous le doigt"); }
+          const int gx = UI::ROLL_GRID_X + 100;
+          auto row = [&](int n) { return ui.rowY(n) + ui.rowH() / 2; };
+          // Glisser de C3 a E3 : C3..E3 choisies (5 notes) ; la fiche 2 les recoit.
+          scr.touch(gx, row(48), true); run(200000); scr.fx = Screen::sx(gx); scr.fy = row(50); run(200000);
+          scr.fy = row(52); run(300000); scr.touch(gx, row(52), false); run(300000);
+          { bool ok = true; for (int n = 48; n <= 52; n++) ok &= ui.keyChosen(n);
+            CHECK(ok && !ui.keyChosen(47) && !ui.keyChosen(53) && strstr(ui.message(), "Tap a coil"), "glisser : C3 a E3 choisies"); }
+          run(600000); dump("midi_pro_choix");
+          tap(ui.coilBox(1)); run(600000);
+          CHECK(ui.keyMap().coil(48) == 2 && ui.keyMap().coil(52) == 2 && ui.keyMap().coil(47) == 0 && !ui.keyChosen(48), "cinq notes sur la bobine 2");
+          CHECK(strstr(ui.message(), "5 notes on") && !Safety::isArmed(1), "message ; fiche touchee, pas armee (%s)", ui.message());
+          { UI::Rect r = {gx, row(49), 1, 1}; tap(r); } tap(ui.coilBox(3)); run(600000); CHECK(ui.keyMap().coil(49) == 4 && ui.keyMap().coil(48) == 2, "une note : C#3 sur la bobine 4");
+          { UI::Rect r = {UI::ROLL_STRIP_X + 4, row(60), 1, 1}; tap(r); run(200000); CHECK(ui.keyChosen(60), "colonne des notes : choisit aussi"); tap(r); run(200000); CHECK(!ui.keyChosen(60), "toucher encore : plus choisie"); }
+          // Glisser au-dela du haut : jusqu'a la note du haut.
+          scr.touch(gx, row(80), true); run(200000); scr.fx = Screen::sx(gx); scr.fy = UI::ROLL_Y - 30; run(300000); scr.touch(gx, UI::ROLL_Y - 30, false); run(300000);
+          CHECK(ui.keyChosen(80) && ui.keyChosen(83) && !ui.keyChosen(79), "au-dela du haut : B5");
+          tap(ui.coilBox(2)); run(600000); CHECK(ui.keyMap().coil(83) == 3 && ui.keyMap().coil(80) == 3, "A5..B5 sur la bobine 3");
+          scr.touch(gx, row(80), true); run(200000); scr.fx = Screen::sx(gx); scr.fy = row(83); run(300000); scr.touch(gx, row(83), false); run(300000);
+          tap(ui.coilBox(2)); run(600000); CHECK(ui.keyMap().coil(83) == 0 && ui.keyMap().coil(80) == 0 && !ui.keyChosen(83) && strstr(ui.message(), "on AUTO"), "deja a la bobine 3 : retour en AUTO (%s)", ui.message());
+          // Fiche armee : avec des notes choisies, l'appui court les lui donne et elle reste armee.
           holdArm(3); CHECK(Safety::isArmed(3), "appui long : armee");
-          tap(ui.coilBox(3)); run(600000); CHECK(Safety::isArmed(3) && ui.liveTarget() == 3, "appui court sur une bobine armee : choisie, toujours armee");
-          { UI::Rect r = ui.coilBox(3); scr.touch(cx(r), cy(r), true); run(600000); scr.touch(cx(r), cy(r), false); run(100000); }
-          CHECK(!Safety::isArmed(3), "appui long : desarmee");
-          tap(UI::proTargetSwitch()); run(600000); CHECK(ui.liveTarget() == -1, "retour TOUTES");
-          tap(UI::proLiveSwitch()); run(600000); tap(UI::proLiveSwitch()); run(600000);
-          CHECK(!ui.liveCoils() && !memcmp(&ui.coilEnvelope(5), &svc, sizeof(svc)) && !memcmp(&ui.coilEnvelope(1), &c2, sizeof(c2)), "PRESET puis LIVE : enveloppes enregistrees");
+          { UI::Rect r = {gx, row(55), 1, 1}; tap(r); } tap(ui.coilBox(3)); run(600000); CHECK(Safety::isArmed(3) && ui.keyMap().coil(55) == 4, "fiche armee : recoit G3, reste armee");
+          tap(ui.coilBox(3)); run(300000); CHECK(!Safety::isArmed(3), "rien de choisi : toucher une fiche armee la desarme");
+          { UI::Rect r = {gx, row(49), 1, 1}; tap(r); } tap(ui.coilBox(3)); run(600000); CHECK(ui.keyMap().coil(49) == 0 && ui.keyMap().coil(48) == 2, "C#3 retouchee sur sa bobine : AUTO, les autres restent");
+          run(2500000); CHECK(Settings::keys().coil(48) == 2 && Settings::keys().coil(55) == 4 && Settings::keys().coil(49) == 0, "grille enregistree");
+          // Defile : une note jouee se dessine a la couleur de sa bobine.
+          holdArm(0); holdArm(1); tapRun(); run(600000);
+          scr.log.clear();
+          for (int b2 : {0x90, 48, 100}) Engine::midiByte(Engine::USB, (uint8_t) b2, simUS);
+          run(1500000);
+          { char want[24]; snprintf(want, sizeof(want), ",%u", (0xFF8C1Au >> 19 & 31) << 11 | (0xFF8C1Au >> 10 & 63) << 5 | (0xFF8C1Au >> 3 & 31));
+            bool seen = false; for (auto& c : scr.log) seen |= c.rfind("fill", 0) == 0 && c.size() > strlen(want) && !c.compare(c.size() - strlen(want), strlen(want), want);
+            CHECK(seen, "defile : C3 a la couleur de la bobine 2"); }
+          dump("midi_pro");
+          for (int b2 : {0x80, 48, 0}) Engine::midiByte(Engine::USB, (uint8_t) b2, simUS);
+          tapRun(); Safety::disarm(0); Safety::disarm(1); run(600000);
+          // Melange (bobines 2 et 4) : la fiche 2 les prend toutes ; touchee encore : toutes en AUTO.
+          scr.touch(gx, row(48), true); run(200000); scr.fx = Screen::sx(gx); scr.fy = row(55); run(300000); scr.touch(gx, row(55), false); run(300000);
+          tap(ui.coilBox(1)); run(600000); CHECK(ui.keyMap().coil(55) == 2 && ui.keyMap().coil(49) == 2 && ui.keyMap().count() == 8, "melange : tout a la bobine 2 (%u)", ui.keyMap().count());
+          scr.touch(gx, row(48), true); run(200000); scr.fx = Screen::sx(gx); scr.fy = row(55); run(300000); scr.touch(gx, row(55), false); run(300000);
+          tap(ui.coilBox(1)); run(600000); CHECK(ui.keyMap().count() == 0, "puis tout en AUTO");
+          { UI::Rect r = {gx, row(60), 1, 1}; tap(r); } tap(ui.coilBox(0)); run(600000); CHECK(ui.keyMap().coil(60) == 1, "C4 sur la bobine 1");
           tap(UI::gearRect()); run(900000); CHECK(ui.currentPage() == UI::ENVS, "ENVELOPPES depuis le tableau pro");
           tap(UI::backRect()); run(900000); CHECK(ui.currentPage() == UI::MIDI, "retour");
           holdArm(0); CHECK(Safety::isArmed(0), "armer une fiche basse"); Safety::disarm(0); run(300000);

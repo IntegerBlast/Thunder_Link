@@ -40,6 +40,9 @@ public:
     void setTrackMap(const uint8_t* m) { for (uint32_t i = 0; i < MAP_TRACKS; i++) trackMap[i] = m ? m[i] : 0; }
     int64_t positionUS(int64_t nowUS) const;
     int64_t durationUS() const { return lengthUS; }
+    // Note la plus grave et la plus aigue du morceau (hors canal 10) ; 0, 0 : aucune.
+    uint8_t noteLo() const { return lo; }
+    uint8_t noteHi() const { return hi; }
     Smf::Error error() const { return smf.error(); }
 
     // --- consommateur. out(octet) pour chaque octet a rendre maintenant.
@@ -81,6 +84,7 @@ private:
     SmfSource* source = nullptr;
     State st = IDLE;
     int64_t startUS = 0, pausedAtUS = 0, lengthUS = 0;
+    uint8_t lo = 0, hi = 0;
     bool pending = false, fileDone = false;
     Smf::Event next = {};
 

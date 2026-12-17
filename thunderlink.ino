@@ -22,7 +22,8 @@
 
 #include "esp_system.h"
 
-static UI ui;
+// Interface sur le tas (memoire interne), creee avant setup() : la DRAM statique est pleine.
+static UI& ui = *new UI(); // () : tout a zero, comme une variable globale
 static bool stored = false;
 
 class NextionPort : public Port

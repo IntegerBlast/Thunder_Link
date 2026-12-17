@@ -317,7 +317,7 @@ int main()
           size_t at0 = 0;
           for (size_t o = 0; o + 4 <= n0 && !at0; o += 4) { uint32_t v; memcpy(&v, img0 + o, 4); if (v == Settings::MAX_PLAYLIST) { uint32_t f; memcpy(&f, img0 + o + 4, 4); if (f == 5000) at0 = o; } }
           CHECK(at0, "playlist trouvee");
-          memcpy(img0 + at0 + 4 + 4 * Settings::MAX_PLAYLIST, &old, sizeof(old));
+          memcpy(img0 + at0 + 4 + 4 * 144, &old, sizeof(old)); // place 144 : debut de l'ancienne zone
           memset(flash, 0xff, sizeof(flash)); Store::init();
           CHECK(Store::update(img0, n0) && Settings::init() && Settings::envLib().used == 0 && Settings::envLib().magic == 0 && Settings::playlistCount() == Settings::MAX_PLAYLIST, "ancienne zone 1.8.130 effacee");
           CHECK(Settings::saveEnvLib(lb) == R::OK, ""); }
@@ -332,7 +332,32 @@ int main()
         for (uint32_t i = 0; i < 160; i++) { uint32_t key = 7000 + i; memcpy(img + at + 4 + 4 * i, &key, 4); }
         memset(flash, 0xff, sizeof(flash)); Store::init();
         CHECK(Store::update(img, n), "ecriture");
-        CHECK(Settings::init() && Settings::playlistCount() == Settings::MAX_PLAYLIST && Settings::playlist()[143] == 7143 && Settings::envLib().used == 0, "150 titres : coupee a 144, enveloppes vides (%u)", Settings::playlistCount());
+        CHECK(Settings::init() && Settings::playlistCount() == Settings::MAX_PLAYLIST && Settings::playlist()[127] == 7127 && Settings::envLib().used == 0 && Settings::keys().count() == 0, "150 titres : coupee a 128, enveloppes et clavier vides (%u)", Settings::playlistCount());
+    }
+    printf("Clavier du tableau pro\n");
+    {
+        memset(flash, 0xff, sizeof(flash)); Store::init(); Settings::init();
+        CHECK(Settings::keys().count() == 0, "vide par defaut");
+        KeyMap k = {}; k.set(60, 2); k.set(127, 6); k.set(0, 1);
+        CHECK(Settings::saveKeys(k) == R::OK && Settings::init() && Settings::keys().coil(60) == 2 && Settings::keys().coil(127) == 6 && Settings::keys().coil(0) == 1 && Settings::keys().count() == 3, "enregistre, relu");
+        KeyMap bad = k; bad.nib[10] = 0x77;
+        CHECK(Settings::saveKeys(bad) == R::INVALID && Settings::keys().coil(60) == 2, "bobine 7 refusee");
+        arm(0); CHECK(Settings::saveKeys(k) == R::ARMED, "bobine armee"); Safety::disarm(0);
+        // Avec une playlist pleine et des enveloppes : rien ne se marche dessus.
+        { uint32_t keysP[Settings::MAX_PLAYLIST]; for (uint32_t i = 0; i < Settings::MAX_PLAYLIST; i++) keysP[i] = 9000 + i;
+          CHECK(Settings::savePlaylist(keysP, Settings::MAX_PLAYLIST) == R::OK && Settings::init() && Settings::keys().coil(60) == 2 && Settings::playlist()[127] == 9127, "playlist pleine : clavier intact");
+          EnvLib lb = {}; lb.magic = EnvLib::MAGIC; lb.used = 1; lb.user[0] = {10, 20, 30, 0, 40}; lb.use[2] = 1;
+          CHECK(Settings::saveEnvLib(lb) == R::OK && Settings::init() && Settings::keys().coil(127) == 6 && Settings::envLib().use[2] == 1, "enveloppes : clavier intact"); }
+        // Reglages d'une version a 144 places (140 titres, places 128..143 = titres) : 128 titres, enveloppes gardees, clavier vide.
+        { static uint8_t img[4096]; uint32_t n = 0;
+          for (uint32_t z = 1000; z <= Store::MAX_SIZE && !n; z += 4) if (Store::read(img, z)) n = z;
+          size_t at = 0;
+          for (size_t o = 0; o + 4 <= n && !at; o += 4) { uint32_t v; memcpy(&v, img + o, 4); if (v == Settings::MAX_PLAYLIST) { uint32_t f; memcpy(&f, img + o + 4, 4); if (f == 9000) at = o; } }
+          CHECK(at, "playlist trouvee");
+          uint32_t pc = 140; memcpy(img + at, &pc, 4);
+          for (uint32_t i = 0; i < 144; i++) { uint32_t key = 7000 + i; memcpy(img + at + 4 + 4 * i, &key, 4); }
+          memset(flash, 0xff, sizeof(flash)); Store::init();
+          CHECK(Store::update(img, n) && Settings::init() && Settings::playlistCount() == 128 && Settings::playlist()[127] == 7127 && Settings::envLib().use[2] == 1 && Settings::keys().count() == 0, "version a 144 places : %u titres", Settings::playlistCount()); }
     }
     printf("Cablage des sorties\n");
     {

@@ -48,7 +48,8 @@ public:
     // Prochain message de canal, dans l'ordre du temps. Faux a la fin.
     bool next(Event& e);
     // Duree totale (relit le fichier dans une copie ; ne change pas la position).
-    int64_t duration() const;
+    // lo, hi : note la plus grave et la plus aigue (hors canal 10) ; 0, 0 si aucune note.
+    int64_t duration(uint8_t* lo = nullptr, uint8_t* hi = nullptr) const;
 
     Error error() const { return err; }
     uint32_t format() const { return fmt; }

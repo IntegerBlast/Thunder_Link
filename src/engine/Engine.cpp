@@ -7,8 +7,11 @@
 TransientParams Engine::shared[COIL_COUNT];
 MidiConfig      Engine::sharedMidi;
 bool            Engine::midiChanged = false;
+volatile uint32_t Engine::sharedRegs = 0;
 CoilEnvs        Engine::sharedCe = {};
 bool            Engine::ceChanged = false;
+KeyMap          Engine::sharedKeys = {};
+bool            Engine::keysChanged = false;
 static CoilEnvs ceLocal;
 volatile uint32_t Engine::noteLevel[COIL_COUNT] = {};
 volatile bool   Engine::runRequest = false;
@@ -85,6 +88,34 @@ void Engine::setCoilEnvs(const CoilEnvs& c)
     portENTER_CRITICAL_SAFE(&engineMux);
     sharedCe  = c;
     ceChanged = true;
+    portEXIT_CRITICAL_SAFE(&engineMux);
+}
+
+void Engine::setKeys(const KeyMap& k)
+{
+    if (!k.ok())
+    {
+        return;
+    }
+    portENTER_CRITICAL_SAFE(&engineMux);
+    sharedKeys  = k;
+    keysChanged = true;
+    portEXIT_CRITICAL_SAFE(&engineMux);
+}
+
+void Engine::setRegs(const uint8_t* reg)
+{
+    portENTER_CRITICAL_SAFE(&engineMux);
+    uint32_t w = sharedRegs;
+    for (uint32_t c = 0; c < COIL_COUNT; c++) w = Regs::with(w, c, reg[c] <= Regs::AIGU ? reg[c] : Regs::TOUS);
+    sharedRegs = w;
+    portEXIT_CRITICAL_SAFE(&engineMux);
+}
+
+void Engine::setSongRange(uint32_t lo, uint32_t hi)
+{
+    portENTER_CRITICAL_SAFE(&engineMux);
+    sharedRegs = Regs::range(sharedRegs, hi > lo ? lo : 0, hi > lo ? hi : 0);
     portEXIT_CRITICAL_SAFE(&engineMux);
 }
 
@@ -213,6 +244,11 @@ void Engine::loop(int64_t nowUS)
         ceLocal = sharedCe;
         ceChanged = false;
     }
+    if (keysChanged)
+    {
+        synth.setKeys(sharedKeys); // 64 octets, copies sous le verrou (pas de double en DRAM)
+        keysChanged = false;
+    }
     portEXIT_CRITICAL_SAFE(&engineMux);
     if (changed)
     {
@@ -222,6 +258,7 @@ void Engine::loop(int64_t nowUS)
     {
         synth.setCoilEnvs(ceLocal);
     }
+    synth.setRegs(sharedRegs);
 
     // Un arret annule aussi la lecture : rien ne repart apres l'acquit.
     if (Safety::tripCauses())
@@ -230,6 +267,7 @@ void Engine::loop(int64_t nowUS)
     }
 
     uint32_t armed = Safety::armedMask();
+    synth.setArmed(armed);
     for (uint32_t c = 0; c < COIL_COUNT; c++)
     {
         if (((armed & ~lastArmed) >> c) & 1)

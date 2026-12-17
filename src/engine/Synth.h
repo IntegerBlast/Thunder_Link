@@ -44,6 +44,44 @@ struct MidiConfig
     static const char* envName(uint32_t i);
 };
 
+// Registre de chaque bobine : quand un canal va a plusieurs bobines et que l'une d'elles a un
+// registre, chaque note va a UNE bobine de son registre (grave, medium, aigu) au lieu de toutes.
+// Frontieres : de la note la plus grave a la plus aigue du morceau (lecteur), coupe en parts
+// egales, une par registre present parmi les bobines du canal.
+// Mot de 32 bits (passe d'un coeur a l'autre d'un coup) :
+//   bits 0..11  : registre des bobines, 2 bits chacune (0 tous, 1 grave, 2 medium, 3 aigu)
+//   bits 12..18 : note la plus grave du morceau, bits 19..25 : la plus aigue (les deux a 0 : MIDI en direct)
+namespace Regs
+{
+    static constexpr uint32_t TOUS = 0, GRAVE = 1, MEDIUM = 2, AIGU = 3;
+    static constexpr uint32_t COIL_BITS = (1u << (2 * COIL_COUNT)) - 1;
+    inline uint32_t of(uint32_t word, uint32_t coil) { return (word >> (2 * coil)) & 3; }
+    inline uint32_t with(uint32_t word, uint32_t coil, uint32_t r) { return (word & ~(3u << (2 * coil))) | ((r & 3) << (2 * coil)); }
+    inline uint32_t range(uint32_t word, uint32_t lo, uint32_t hi) { return (word & COIL_BITS) | ((lo & 127) << 12) | ((hi & 127) << 19); }
+    inline uint32_t lo(uint32_t word) { return (word >> 12) & 127; }
+    inline uint32_t hi(uint32_t word) { return (word >> 19) & 127; }
+}
+
+// Clavier du tableau MIDI pro : bobine imposee a chaque note, 4 bits par note (64 octets).
+// 0 : repartition habituelle (canaux, registres) ; k (1..COIL_COUNT) : la note va a la bobine k
+// seule, quelles que soient les bobines de son canal. Ni le canal 10 (percussions) ni un canal
+// coupe (aucune bobine) ne sont concernes ; le profil de la bobine filtre toujours ses canaux.
+struct KeyMap
+{
+    static constexpr uint32_t NOTES = 128;
+    uint8_t nib[NOTES / 2];
+    uint32_t coil(uint32_t note) const { return note < NOTES ? (nib[note >> 1] >> ((note & 1) * 4)) & 15 : 0; }
+    void set(uint32_t note, uint32_t c)
+    {
+        if (note >= NOTES || c > COIL_COUNT) return;
+        const uint32_t s = (note & 1) * 4;
+        nib[note >> 1] = (uint8_t) ((nib[note >> 1] & ~(15u << s)) | (c << s));
+    }
+    uint32_t count() const { uint32_t n = 0; for (uint32_t k = 0; k < NOTES; k++) n += coil(k) != 0; return n; }
+    bool ok() const { for (uint32_t k = 0; k < NOTES; k++) if (coil(k) > COIL_COUNT) return false; return true; }
+};
+static_assert(sizeof(KeyMap) == 64, "format enregistre du clavier");
+
 // Enveloppes personnelles des bobines : bit c de mask => la bobine c joue ses notes
 // (hors percussions) avec env[c] au lieu de l'enveloppe systeme.
 struct CoilEnvs
@@ -95,6 +133,9 @@ public:
     void releaseAll(); // relachement normal
     void message(const MidiParser::Message& m);
     void configure(const MidiConfig& c) { cfg = c; }
+    void setRegs(uint32_t word) { regs = word; } // voir Regs
+    void setArmed(uint32_t mask) { armed = mask; } // la repartition par registre ne choisit que des bobines armees
+    void setKeys(const KeyMap& k) { keys = k; }    // notes imposees (voir KeyMap)
     void setCoilEnvs(const CoilEnvs& c) { ce = c; }
 
     // Fait avancer les voix d'une tranche de 1 ms commencant a t0.
@@ -127,6 +168,8 @@ private:
         uint8_t env = 0;
         Stage   es = OFF;               // enveloppe systeme
         Stage   cs[COIL_COUNT] = {};    // enveloppes personnelles des bobines
+        uint8_t coils = 0xff;           // bobines choisies par registre (0xff : toutes celles du canal)
+        bool    pinned = false;         // note imposee (KeyMap) : coils est la bobine, hors canaux
         float   cl[COIL_COUNT] = {};
         float   ca[COIL_COUNT] = {};
         float   vel = 0, level = 0, amp = 0, freq = 0;
@@ -156,6 +199,9 @@ private:
     // keep : touche tenue, l'enveloppe ne finit pas au maintien nul (un fader remonte la rend audible).
     static float stepEnv(const Envelope& e, Stage& st, float& lv, float dt, bool keep = false);
     uint8_t pickEnvelope(uint8_t program) const;
+    uint8_t route(uint8_t ch, uint8_t note, bool& pinned); // bobines de cette note (voir Regs, KeyMap)
+    // Bobines qui jouent une voix : celles de son canal choisies par registre, ou la bobine imposee.
+    uint32_t coilsOf(const Voice& x) const { return x.pinned ? (cfg.matrix[x.chan] ? x.coils : 0u) : cfg.matrix[x.chan] & x.coils; }
     uint32_t rnd(uint32_t n) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % n; }
 
     MidiConfig cfg;
@@ -163,4 +209,8 @@ private:
     Voice    v[VOICES];
     Channel  ch[16];
     uint32_t order = 0, seed = 12345;
+    uint32_t regs = 0, armed = 0;             // voir Regs ; bobines armees
+    KeyMap   keys = {};                       // notes imposees
+    uint8_t  liveLo = 127, liveHi = 0;        // MIDI en direct : notes entendues depuis reset()
+    uint16_t used[COIL_COUNT] = {};           // notes donnees a chaque bobine (partage a egalite)
 };

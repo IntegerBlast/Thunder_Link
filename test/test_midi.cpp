@@ -113,6 +113,8 @@ int main()
     Engine::setNoteLevel(0);
     CHECK(Engine::start(Engine::MIDI), "start");
     run(5000); midi({0x90, 69, 127}); silence("ontime 0");
+    CHECK(Engine::coilNotes(0) != Synth::NO_NOTES && (Engine::coilNotes(0) & 0xff) == 69 && Engine::coilHz(0) == 440,
+          "ontime 0 : note et frequence affichees (%06x, %u Hz)", (unsigned) Engine::coilNotes(0), (unsigned) Engine::coilHz(0));
     midi({0x80, 69, 0}); run(100000);
     Engine::setNoteLevel(80); run(400000);
 
@@ -172,6 +174,79 @@ int main()
     midi({0x82, 60, 0, 0x85, 72, 0, 0x80, 40, 0}); silence("off", 60000);
     for (int c = 0; c < 16; c++) cfg.matrix[c] = 63;
     Engine::setMidi(cfg); run(5000);
+
+    printf("Registres : accords repartis du grave a l'aigu\n");
+    {
+        for (int c = 0; c < 16; c++) cfg.matrix[c] = 0;
+        cfg.matrix[0] = 0b000111; // canal 1 -> bobines 1, 2, 3
+        Engine::setMidi(cfg);
+        const uint8_t reg[COIL_COUNT] = {Regs::GRAVE, Regs::MEDIUM, Regs::AIGU, 0, 0, 0};
+        Engine::setRegs(reg);
+        Engine::setSongRange(45, 84); // A2..C6 : grave < A#3 (58), aigu >= C5 (72)
+        run(5000);
+        midi({0x90, 48, 127, 0x90, 64, 127, 0x90, 76, 127}); run(60000); clearPins(); run(300000);
+        CHECK(fabs(freqOf(0) - 130.8) < 1 && fabs(freqOf(1) - 329.6) < 2 && fabs(freqOf(2) - 659.3) < 3,
+              "grave %.1f medium %.1f aigu %.1f", freqOf(0), freqOf(1), freqOf(2));
+        CHECK(ch[3].pin.empty() && ch[4].pin.empty() && ch[5].pin.empty(), "bobine hors du canal");
+        midi({0x80, 48, 0, 0x80, 64, 0, 0x80, 76, 0}); silence("off", 60000);
+        // Deux graves : toutes deux sur la bobine grave, les autres se taisent.
+        midi({0x90, 48, 127, 0x90, 52, 127}); run(60000); clearPins(); run(300000);
+        CHECK(!ch[0].pin.empty() && ch[1].pin.empty() && ch[2].pin.empty(), "graves : %zu %zu %zu", ch[0].pin.size(), ch[1].pin.size(), ch[2].pin.size());
+        midi({0x80, 48, 0, 0x80, 52, 0}); silence("off", 60000);
+        // Deux bobines graves : elles se partagent les notes graves.
+        { const uint8_t r2[COIL_COUNT] = {Regs::GRAVE, Regs::GRAVE, Regs::AIGU, 0, 0, 0}; Engine::setRegs(r2); run(5000); }
+        midi({0x90, 48, 127, 0x90, 52, 127}); run(60000); clearPins(); run(300000);
+        CHECK(!ch[0].pin.empty() && !ch[1].pin.empty() && ch[2].pin.empty(), "partage : %zu %zu %zu", ch[0].pin.size(), ch[1].pin.size(), ch[2].pin.size());
+        midi({0x80, 48, 0, 0x80, 52, 0}); silence("off", 60000);
+        // Bobine grave desarmee : ses notes vont a une bobine armee (registre le plus proche).
+        Safety::disarm(0); run(300000);
+        midi({0x90, 48, 127}); run(60000); clearPins(); run(300000);
+        CHECK(!ch[1].pin.empty() || !ch[2].pin.empty(), "note perdue sur une bobine desarmee");
+        midi({0x80, 48, 0}); silence("off", 60000);
+        arm(1); run(300000);
+        // Tout a TOUS : comme avant, chaque bobine du canal joue la note.
+        { const uint8_t r0[COIL_COUNT] = {}; Engine::setRegs(r0); Engine::setSongRange(0, 0); run(5000); }
+        midi({0x90, 69, 127}); run(60000); clearPins(); run(300000);
+        CHECK(fabs(freqOf(0) - 440) < 2 && fabs(freqOf(1) - 440) < 2 && fabs(freqOf(2) - 440) < 2, "unisson %.1f %.1f %.1f", freqOf(0), freqOf(1), freqOf(2));
+        midi({0x80, 69, 0}); silence("off", 60000);
+        for (int c = 0; c < 16; c++) cfg.matrix[c] = 63;
+        Engine::setMidi(cfg); run(5000);
+    }
+
+    printf("Clavier pro : bobine imposee a une note\n");
+    {
+        for (uint32_t i = 0; i < COIL_COUNT; i++) Safety::disarm(i);
+        run(10000); arm(63); run(300000);
+        KeyMap k = {};
+        k.set(69, 3); // A4 -> bobine 3
+        k.set(57, 6); // A3 -> bobine 6
+        CHECK(k.coil(69) == 3 && k.coil(57) == 6 && k.coil(68) == 0 && k.coil(70) == 0 && k.count() == 2 && k.ok(), "KeyMap");
+        Engine::setKeys(k); run(5000);
+        // Canal 1 -> toutes les bobines : A4 sur la bobine 3 seule ; C4 (non imposee) partout.
+        midi({0x90, 69, 127}); run(60000); clearPins(); run(300000);
+        CHECK(fabs(freqOf(2) - 440) < 2 && ch[0].pin.empty() && ch[1].pin.empty() && ch[5].pin.empty(), "imposee %.1f, bobine 1 : %zu", freqOf(2), ch[0].pin.size());
+        midi({0x90, 60, 127}); run(60000); clearPins(); run(300000);
+        CHECK(fabs(freqOf(0) - 261.6) < 2 && fabs(freqOf(5) - 261.6) < 2 && fabs(freqOf(2) - 701.6) < 4, "C4 partout : %.1f %.1f, bobine 3 : %.1f", freqOf(0), freqOf(5), freqOf(2));
+        midi({0x80, 69, 0, 0x80, 60, 0}); silence("off", 60000);
+        // Canal 2 -> bobine 1 seulement : A3 va quand meme a la bobine 6. Canal 3 coupe : rien.
+        cfg.matrix[1] = 0b000001; cfg.matrix[2] = 0; Engine::setMidi(cfg); run(5000);
+        midi({0x91, 57, 127}); run(60000); clearPins(); run(300000);
+        CHECK(!ch[5].pin.empty() && ch[0].pin.empty(), "hors des bobines du canal : %zu %zu", ch[5].pin.size(), ch[0].pin.size());
+        midi({0x81, 57, 0}); silence("off", 60000);
+        midi({0x92, 57, 127}); run(60000); silence("canal coupe", 0); midi({0x82, 57, 0}); run(60000);
+        // Bobine imposee desarmee : la note se tait (pas de report sur une autre bobine).
+        Safety::disarm(5); run(300000);
+        midi({0x90, 57, 127}); run(60000); silence("bobine imposee desarmee", 0);
+        midi({0x80, 57, 0}); run(60000);
+        arm(1u << 5); run(300000);
+        // Percussions (canal 10) : pas concernees.
+        midi({0x99, 57, 127}); run(30000); clearPins(); run(100000);
+        CHECK(!ch[0].pin.empty() && !ch[5].pin.empty(), "percussions : %zu %zu", ch[0].pin.size(), ch[5].pin.size());
+        midi({0x89, 57, 0}); silence("off", 400000);
+        Engine::setKeys(KeyMap{});
+        for (int c = 0; c < 16; c++) cfg.matrix[c] = 63;
+        Engine::setMidi(cfg); run(5000);
+    }
 
     printf("Canaux du profil : filtre par bobine\n");
     for (uint32_t i = 0; i < COIL_COUNT; i++) Safety::disarm(i);
